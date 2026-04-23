@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Chat | Secure Chat</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+
+  <div class="chat-layout">
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <h3 id="myUsernameDisplay">Chats</h3>
+        <button class="logout-btn" onclick="logout()">Logout</button>
+      </div>
+      <div class="user-list" id="userList">
+        <!-- Users will be populated here -->
+      </div>
+    </div>
+
+    <div class="chat-area">
+      <div class="chat-header">
+        <h3 id="chatWithTitle">Select a user to start chatting</h3>
+      </div>
+      <div class="messages" id="messagesArea">
+        <!-- Messages will appear here -->
+      </div>
+      <div class="message-input-area" id="inputArea" style="opacity: 0.5; pointer-events: none;">
+        <input type="text" id="messageInput" placeholder="Type a message..." disabled onkeypress="handleTyping(event)">
+        <button class="btn" style="width: auto; padding: 0 20px;" id="sendBtn" disabled onclick="sendMessage()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('token');
+    const myId = localStorage.getItem('userId');
+    const myUsername = localStorage.getItem('username');
+    const myRole = localStorage.getItem('role');
+
+    // Redirect if not logged in
+    if (!token) {
+      window.location.href = '/login.html';
+    }
+    // Admins should not be on the chat page — send them to the admin panel
+    if (myRole === 'admin') {
+      window.location.href = '/admin.html';
+    }
+    
+    document.getElementById('myUsernameDisplay').textContent = myUsername;
+
+    const socket = io();
+    let currentChatUserId = null;
+    let onlineUsersSet = new Set();
+
+    socket.emit('addUser', myId);
+
+    socket.on('onlineUsers', (userIds) => {
+      onlineUsersSet = new Set(userIds);
+      renderUsers();
+    });
+
+    socket.on('receiveMessage', (data) => {
+      // If the message is from the person we are currently chatting with, append it
+      if (data.senderId === currentChatUserId) {
+        appendMessage(data.message, 'received');
+      } else {
+        // Can optionally show a notification badge on the user list
+      }
+    });
+
+    let allUsers = [];
+
+    async function fetchUsers() {
+      const res = await fetch('/api/users');
+      allUsers = await res.json();
+      renderUsers();
+    }
+
+    function renderUsers() {
+      const list = document.getElementById('userList');
+      list.innerHTML = '';
+      
+      allUsers.forEach(user => {
+        if (user._id === myId) return; // Don't show ourselves
+
+        const isOnline = onlineUsersSet.has(user._id);
+        
+        const div = document.createElement('div');
+        div.className = `user-item ${currentChatUserId === user._id ? 'active' : ''}`;
+        div.onclick = () => selectUser(user._id, user.username);
+        
+        div.innerHTML = `
+          <div class="status-dot ${isOnline ? 'online' : ''}"></div>
+          <div>${user.username}</div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function selectUser(userId, username) {
+      currentChatUserId = userId;
+      document.getElementById('chatWithTitle').textContent = `Chat with ${username}`;
+      
+      // Enable input
+      document.getElementById('inputArea').style.opacity = '1';
+      document.getElementById('inputArea').style.pointerEvents = 'auto';
+      document.getElementById('messageInput').disabled = false;
+      document.getElementById('sendBtn').disabled = false;
+      
+      renderUsers(); // To update active state
+      
+      // Fetch messages
+      const res = await fetch(`/api/messages/${userId}?myId=${myId}`);
+      const messages = await res.json();
+      
+      const messagesArea = document.getElementById('messagesArea');
+      messagesArea.innerHTML = '';
+      
+      messages.forEach(m => {
+        const type = m.senderId === myId ? 'sent' : 'received';
+        appendMessage(m.message, type);
+      });
+    }
+
+    function appendMessage(text, type) {
+      const messagesArea = document.getElementById('messagesArea');
+      const div = document.createElement('div');
+      div.className = `message ${type}`;
+      div.textContent = text;
+      messagesArea.appendChild(div);
+      messagesArea.scrollTop = messagesArea.scrollHeight;
+    }
+
+    function sendMessage() {
+      const val = document.getElementById('messageInput').value.trim();
+      if (!val || !currentChatUserId) return;
+
+      socket.emit('sendMessage', {
+        senderId: myId,
+        receiverId: currentChatUserId,
+        message: val
+      });
+
+      appendMessage(val, 'sent');
+      document.getElementById('messageInput').value = '';
+    }
+
+    function handleTyping(e) {
+      if (e.key === 'Enter') sendMessage();
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = '/login.html';
+    }
+
+    fetchUsers();
+
+  </script>
+</body>
+</html>

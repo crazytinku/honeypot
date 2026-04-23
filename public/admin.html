@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HoneyGuard Admin — Attack Monitor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0a0e1a;
+      --bg-secondary: #111827;
+      --bg-card: #1a2332;
+      --bg-card-hover: #1f2b3d;
+      --border: #2a3a4e;
+      --text-primary: #e8edf5;
+      --text-secondary: #8892a4;
+      --text-muted: #5a6478;
+      --accent-blue: #3b82f6;
+      --accent-purple: #8b5cf6;
+      --accent-red: #ef4444;
+      --accent-orange: #f59e0b;
+      --accent-green: #10b981;
+      --accent-cyan: #06b6d4;
+      --glow-red: rgba(239,68,68,0.15);
+      --glow-green: rgba(16,185,129,0.15);
+      --glow-blue: rgba(59,130,246,0.15);
+    }
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Inter',sans-serif;background:var(--bg-primary);color:var(--text-primary);overflow-x:hidden;}
+    body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(59,130,246,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(59,130,246,0.03) 1px,transparent 1px);background-size:50px 50px;pointer-events:none;z-index:0;}
+
+    .dashboard{position:relative;z-index:1;max-width:1440px;margin:0 auto;padding:20px;min-height:100vh;}
+
+    /* TOP BAR */
+    .top-bar{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:12px;margin-bottom:20px;}
+    .logo{display:flex;align-items:center;gap:12px;}
+    .shield{width:38px;height:38px;background:linear-gradient(135deg,var(--accent-red),var(--accent-orange));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;}
+    .logo h1{font-size:18px;font-weight:700;background:linear-gradient(135deg,var(--accent-red),var(--accent-orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .logo .subtitle{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;}
+    .top-bar-actions{display:flex;align-items:center;gap:12px;}
+    .monitoring-status{display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:500;}
+    .monitoring-status.active{background:var(--glow-green);border:1px solid rgba(16,185,129,0.3);color:var(--accent-green);}
+    .monitoring-status.stopped{background:var(--glow-red);border:1px solid rgba(239,68,68,0.3);color:var(--accent-red);}
+    .pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--accent-green);animation:pulse 2s infinite;}
+    .pulse-dot.stopped{background:var(--accent-red);animation:none;}
+    @keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(16,185,129,0.4);}50%{opacity:0.7;box-shadow:0 0 0 8px rgba(16,185,129,0);}}
+    .btn-top{padding:7px 16px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;border:none;transition:all .2s;}
+    .btn-stop{background:linear-gradient(135deg,var(--accent-red),#dc2626);color:white;}
+    .btn-start{background:linear-gradient(135deg,var(--accent-green),#059669);color:white;}
+    .btn-top:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,0.3);}
+    .admin-name{font-size:12px;color:var(--text-muted);}
+
+    /* STATS */
+    .stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:20px;}
+    .stat-card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:18px;position:relative;overflow:hidden;transition:all .3s;cursor:pointer;}
+    .stat-card:hover{border-color:rgba(59,130,246,0.4);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,0.3);}
+    .stat-icon{font-size:26px;margin-bottom:10px;}
+    .stat-label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:6px;}
+    .stat-value{font-size:30px;font-weight:700;}
+    .stat-card.red .stat-value{color:var(--accent-red);}
+    .stat-card.orange .stat-value{color:var(--accent-orange);}
+    .stat-card.blue .stat-value{color:var(--accent-blue);}
+    .stat-card.green .stat-value{color:var(--accent-green);}
+    .stat-card.purple .stat-value{color:var(--accent-purple);}
+
+    /* MAIN LAYOUT: 3 columns */
+    .main-grid{display:grid;grid-template-columns:1fr 1fr 340px;gap:16px;margin-bottom:20px;}
+
+    /* panels */
+    .panel{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:20px;}
+    .panel-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+    .panel-header h2{font-size:15px;font-weight:600;}
+    .badge{font-size:10px;padding:3px 10px;border-radius:12px;background:var(--glow-red);color:var(--accent-red);border:1px solid rgba(239,68,68,0.2);}
+    .badge.blue{background:var(--glow-blue);color:var(--accent-blue);border-color:rgba(59,130,246,0.2);}
+
+    /* Attack Type items — CLICKABLE */
+    .attack-type-item{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;margin-bottom:7px;cursor:pointer;transition:all .2s;}
+    .attack-type-item:hover,.attack-type-item.active{border-color:var(--accent-purple);background:rgba(139,92,246,0.1);transform:translateX(4px);}
+    .at-left{display:flex;align-items:center;gap:10px;}
+    .at-icon{font-size:18px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.05);border-radius:8px;}
+    .at-name{font-size:13px;font-weight:500;}
+    .at-count{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;padding:3px 10px;border-radius:6px;background:rgba(239,68,68,0.1);color:var(--accent-red);}
+    .at-arrow{color:var(--text-muted);font-size:12px;margin-left:6px;}
+
+    /* IP Cards — CLICKABLE */
+    .ip-list{max-height:420px;overflow-y:auto;}
+    .ip-card{background:var(--bg-secondary);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:9px;cursor:pointer;transition:all .2s;}
+    .ip-card:hover,.ip-card.active{border-color:rgba(239,68,68,0.5);background:rgba(239,68,68,0.05);}
+    .ip-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+    .ip-address{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:var(--accent-red);}
+    .ip-address.blocked{text-decoration:line-through;color:var(--text-muted);}
+    .ip-actions{display:flex;gap:6px;}
+    .btn-block{padding:4px 10px;border-radius:5px;font-size:10px;font-weight:600;cursor:pointer;border:none;transition:all .2s;}
+    .btn-block.block{background:linear-gradient(135deg,var(--accent-red),#b91c1c);color:white;}
+    .btn-block.unblock{background:linear-gradient(135deg,var(--accent-green),#047857);color:white;}
+    .btn-detail{padding:4px 10px;border-radius:5px;font-size:10px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text-secondary);transition:all .2s;}
+    .btn-detail:hover{border-color:var(--accent-blue);color:var(--accent-blue);}
+    .btn-block:hover{transform:scale(1.05);}
+    .ip-stats{display:flex;gap:14px;flex-wrap:wrap;}
+    .ip-stat{font-size:11px;color:var(--text-secondary);}
+    .ip-stat span{font-weight:600;color:var(--text-primary);}
+
+    /* LIVE FEED */
+    .live-feed{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:20px;}
+    .feed-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+    .live-indicator{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--accent-red);font-weight:600;}
+    .live-dot{width:7px;height:7px;border-radius:50%;background:var(--accent-red);animation:livePulse 1.5s infinite;}
+    @keyframes livePulse{0%,100%{opacity:1}50%{opacity:0.3}}
+    .filter-bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;}
+    .filter-chip{padding:4px 12px;border-radius:20px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text-secondary);transition:all .2s;}
+    .filter-chip:hover,.filter-chip.active{background:var(--accent-blue);border-color:var(--accent-blue);color:white;}
+    .filter-chip.clear{border-color:var(--accent-orange);color:var(--accent-orange);}
+    .filter-chip.clear:hover{background:var(--accent-orange);color:white;}
+    .feed-scroll{max-height:400px;overflow-y:auto;}
+    .feed-table{width:100%;border-collapse:collapse;}
+    .feed-table thead th{padding:9px 12px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg-card);z-index:1;}
+    .feed-table tbody tr{transition:all .2s;animation:fadeIn .3s ease;}
+    @keyframes fadeIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+    .feed-table tbody tr:hover{background:rgba(255,255,255,0.02);}
+    .feed-table tbody td{padding:9px 12px;font-size:12px;border-bottom:1px solid rgba(42,58,78,0.4);}
+    .severity-badge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;}
+    .severity-critical{background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.3);}
+    .severity-high{background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.3);}
+    .severity-medium{background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3);}
+    .severity-low{background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3);}
+    .severity-info{background:rgba(148,163,184,0.1);color:#94a3b8;border:1px solid rgba(148,163,184,0.2);}
+    .cmd-text{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent-cyan);max-width:350px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .ip-text{font-family:'JetBrains Mono',monospace;color:var(--accent-red);font-size:11px;}
+    .time-text{font-family:'JetBrains Mono',monospace;color:var(--text-muted);font-size:10px;white-space:nowrap;}
+    .blocked-row{opacity:0.4;}
+    .type-cell{font-size:12px;white-space:nowrap;}
+
+    /* DETAIL SLIDE-IN PANEL */
+    .detail-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:100;display:none;align-items:flex-start;justify-content:flex-end;backdrop-filter:blur(4px);}
+    .detail-overlay.open{display:flex;}
+    .detail-panel{width:600px;max-width:95vw;height:100vh;background:var(--bg-secondary);border-left:1px solid var(--border);padding:24px;overflow-y:auto;animation:slideIn .3s ease;}
+    @keyframes slideIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
+    .detail-panel-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;}
+    .detail-panel-header h2{font-size:18px;font-weight:600;}
+    .detail-close{background:none;border:1px solid var(--border);color:var(--text-secondary);padding:6px 14px;border-radius:8px;cursor:pointer;font-size:13px;transition:all .2s;}
+    .detail-close:hover{border-color:var(--accent-red);color:var(--accent-red);}
+    .detail-stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;}
+    .detail-stat{background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center;}
+    .detail-stat .ds-val{font-size:24px;font-weight:700;color:var(--accent-red);}
+    .detail-stat .ds-lbl{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-top:4px;}
+    .detail-section{margin-bottom:20px;}
+    .detail-section h3{font-size:13px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+    .detail-row{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 14px;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;margin-bottom:6px;font-size:12px;gap:12px;}
+    .detail-row .dr-time{color:var(--text-muted);font-family:'JetBrains Mono',monospace;font-size:10px;white-space:nowrap;}
+    .detail-row .dr-cmd{font-family:'JetBrains Mono',monospace;color:var(--accent-cyan);flex:1;word-break:break-all;}
+    .detail-row .dr-badge{flex-shrink:0;}
+    .no-data{text-align:center;color:var(--text-muted);padding:30px;font-size:14px;}
+
+    /* TOAST */
+    .toast{position:fixed;top:20px;right:20px;padding:12px 22px;border-radius:10px;font-size:13px;font-weight:500;z-index:9999;animation:toastIn .4s ease, toastOut .4s ease 2.6s;animation-fill-mode:forwards;}
+    .toast.success{background:linear-gradient(135deg,rgba(16,185,129,.9),rgba(5,150,105,.9));color:white;border:1px solid rgba(16,185,129,.5);}
+    .toast.danger{background:linear-gradient(135deg,rgba(239,68,68,.9),rgba(185,28,28,.9));color:white;border:1px solid rgba(239,68,68,.5);}
+    @keyframes toastIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+    @keyframes toastOut{from{opacity:1}to{opacity:0;transform:translateY(-20px)}}
+    .empty-state{text-align:center;padding:36px;color:var(--text-muted);}
+    .empty-icon{font-size:40px;margin-bottom:12px;}
+
+    ::-webkit-scrollbar{width:5px;}
+    ::-webkit-scrollbar-track{background:var(--bg-primary);}
+    ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+    /* PORT MONITOR */
+    .port-monitor { background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:20px; margin-top:16px; }
+    .port-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; margin-top:12px; }
+    .port-card { background:var(--bg-secondary); border:1px solid var(--border); border-radius:10px; padding:14px; display:flex; align-items:center; justify-content:space-between; transition:all .2s; }
+    .port-card:hover { border-color:rgba(59,130,246,.3); }
+    .port-card.blocked { opacity:.5; border-color:rgba(239,68,68,.3); }
+    .port-info { display:flex; flex-direction:column; gap:4px; }
+    .port-number { font-family:'JetBrains Mono',monospace; font-size:16px; font-weight:700; color:var(--accent-blue); }
+    .port-card.blocked .port-number { color:var(--accent-red); text-decoration:line-through; }
+    .port-name { font-size:11px; color:var(--text-secondary); }
+    .port-risk { display:inline-block; padding:2px 7px; border-radius:4px; font-size:9px; font-weight:700; text-transform:uppercase; margin-top:3px; }
+    .port-actions { display:flex; flex-direction:column; gap:5px; align-items:flex-end; }
+    .port-status { font-size:10px; font-weight:600; }
+    .port-status.open { color:var(--accent-green); } .port-status.blocked { color:var(--accent-red); }
+    .btn-port { padding:4px 12px; border-radius:6px; font-size:10px; font-weight:600; cursor:pointer; border:none; transition:all .2s; }
+    .btn-close-port { background:linear-gradient(135deg,var(--accent-red),#b91c1c); color:white; }
+    .btn-open-port { background:linear-gradient(135deg,var(--accent-green),#047857); color:white; }
+    .btn-port:hover { transform:scale(1.05); }
+    .port-scan-btn { padding:6px 16px; border-radius:8px; font-size:11px; font-weight:600; cursor:pointer; border:1px solid var(--accent-blue); background:transparent; color:var(--accent-blue); transition:all .2s; }
+    .port-scan-btn:hover { background:var(--accent-blue); color:white; }
+    @media(max-width:1200px){.main-grid{grid-template-columns:1fr 1fr;}.stats-row{grid-template-columns:repeat(3,1fr);}}
+    @media(max-width:800px){.main-grid{grid-template-columns:1fr;}.stats-row{grid-template-columns:repeat(2,1fr);}}
+  </style>
+</head>
+<body>
+
+<!-- Admin Access Check -->
+<script>
+  const _role = localStorage.getItem('role');
+  const _token = localStorage.getItem('token');
+  if (!_token || _role !== 'admin') {
+    alert('Access Denied! Admin login required.');
+    localStorage.clear();
+    window.location.href = '/login.html';
+  }
+</script>
+
+<!-- Detail Slide-in Panel -->
+<div class="detail-overlay" id="detailOverlay" onclick="closeDetail(event)">
+  <div class="detail-panel" id="detailPanel">
+    <div class="detail-panel-header">
+      <h2 id="detailTitle">Detail View</h2>
+      <button class="detail-close" onclick="closeDetailPanel()">✕ Close</button>
+    </div>
+    <div id="detailContent"><!-- Populated dynamically --></div>
+  </div>
+</div>
+
+<div class="dashboard">
+
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <div class="logo">
+      <div class="shield">🛡️</div>
+      <div>
+        <h1>HoneyGuard</h1>
+        <div class="subtitle">Admin — Honeypot Attack Monitoring</div>
+      </div>
+    </div>
+    <div class="top-bar-actions">
+      <span class="admin-name" id="adminGreeting">👤 Admin</span>
+      <div class="monitoring-status active" id="monitorStatus">
+        <div class="pulse-dot" id="pulseDot"></div>
+        <span id="monitorText">Monitoring Active</span>
+      </div>
+      <button class="btn-top btn-stop" id="monitorToggle" onclick="toggleMonitoring()">⏹ Stop</button>
+      <button class="btn-top" style="background:linear-gradient(135deg,#6366f1,#4f46e5);color:white;" onclick="adminLogout()">🚪 Logout</button>
+    </div>
+  </div>
+
+  <!-- STATS ROW — clickable -->
+  <div class="stats-row">
+    <div class="stat-card red" onclick="filterFeed('all')" title="Click to see all attacks">
+      <div class="stat-icon">🎯</div>
+      <div class="stat-label">Total Attacks</div>
+      <div class="stat-value" id="totalAttacks">0</div>
+    </div>
+    <div class="stat-card orange" onclick="openIPOverview()" title="Click to see attacker IPs">
+      <div class="stat-icon">👤</div>
+      <div class="stat-label">Unique Attackers</div>
+      <div class="stat-value" id="uniqueIPs">0</div>
+    </div>
+    <div class="stat-card blue" title="Total honeypot sessions">
+      <div class="stat-icon">🔗</div>
+      <div class="stat-label">Total Sessions</div>
+      <div class="stat-value" id="totalSessions">0</div>
+    </div>
+    <div class="stat-card green" onclick="filterFeed('active')" title="Click to filter active sessions">
+      <div class="stat-icon">🟢</div>
+      <div class="stat-label">Active Sessions</div>
+      <div class="stat-value" id="activeSessions">0</div>
+    </div>
+    <div class="stat-card purple" onclick="openBlockedIPsDetail()" title="Click to manage blocked IPs">
+      <div class="stat-icon">🚫</div>
+      <div class="stat-label">Blocked IPs</div>
+      <div class="stat-value" id="blockedIPs">0</div>
+    </div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- Attack Type Breakdown — CLICKABLE -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>⚔️ Attack Type Breakdown</h2>
+        <span class="badge" id="attackTypeCount">0 types</span>
+      </div>
+      <p style="font-size:11px;color:var(--text-muted);margin-bottom:12px;">Click any type to see all events of that kind →</p>
+      <div id="attackTypesContainer">
+        <div class="empty-state"><div class="empty-icon">🔍</div><p>No attacks yet</p></div>
+      </div>
+    </div>
+
+    <!-- Live Attack Feed — moved here -->
+    <div class="panel" style="display:flex;flex-direction:column;">
+      <div class="feed-header">
+        <h2>📡 Live Attack Feed</h2>
+        <div class="live-indicator" id="liveIndicator">
+          <div class="live-dot"></div>LIVE
+        </div>
+      </div>
+      <!-- Active Filter Label -->
+      <div id="activeFilterLabel" style="font-size:11px;color:var(--accent-orange);margin-bottom:8px;display:none;">
+        🔽 Filtering: <strong id="filterLabelText"></strong>
+        <button onclick="clearFilter()" style="background:none;border:none;color:var(--accent-red);cursor:pointer;font-size:11px;margin-left:8px;">✕ Clear</button>
+      </div>
+      <div class="feed-scroll">
+        <table class="feed-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Attacker IP</th>
+              <th>Attack Type</th>
+              <th>Severity</th>
+              <th>Details / Command</th>
+            </tr>
+          </thead>
+          <tbody id="feedTableBody">
+            <tr><td colspan="5" class="empty-state"><div class="empty-icon">📡</div><p>Waiting for attacks...</p></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Attacker IP Panel — CLICKABLE -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>🌐 Attacker IPs</h2>
+        <span class="badge blue">Click IP for details</span>
+      </div>
+      <div class="ip-list" id="ipCardsContainer">
+        <div class="empty-state"><div class="empty-icon">👻</div><p>No attackers yet</p></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- PORT MONITOR PANEL -->
+<div style="max-width:1440px;margin:0 auto;padding:0 20px 20px;">
+  <div class="port-monitor">
+    <div class="panel-header">
+      <div style="display:flex;align-items:center;gap:12px">
+        <h2>🔌 Port Monitor</h2>
+        <span class="badge blue" id="openPortCount">Scanning...</span>
+        <span class="badge" id="closedPortCount" style="background:var(--glow-red);color:var(--accent-red)">0 closed</span>
+      </div>
+      <button class="port-scan-btn" onclick="fetchPorts()">🔄 Refresh Scan</button>
+    </div>
+    <p style="font-size:11px;color:var(--text-muted);margin-bottom:12px;">
+      Live port status on this machine — Click <strong style="color:var(--accent-red)">🔒 Close Port</strong> to block, <strong style="color:var(--accent-green)">🔓 Open Port</strong> to restore
+    </p>
+    <div class="port-grid" id="portGrid">
+      <div class="empty-state"><div class="empty-icon">🔌</div><p>Scanning ports...</p></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let isMonitoring = true;
+  let refreshInterval = null;
+  let allAttacksCache = [];
+  let ipSummaryCache = {};
+  let sessionsCache = {};
+  let activeFilter = null; // { type: 'attackType' | 'ip', value: '...' }
+
+  const adminUsername = localStorage.getItem('username') || 'Admin';
+  document.getElementById('adminGreeting').textContent = `👤 ${adminUsername}`;
+
+  const typeIcons = {
+    'Brute Force':'🔐','Credential Compromise':'🚨','Malware Download':'💀',
+    'Privilege Escalation':'⚡','Reconnaissance':'🔍','Data Exfiltration':'📤',
+    'Persistence':'🪝','Lateral Movement':'🕸️','File Manipulation':'📁',
+    'Command Execution':'⌨️','Connection Attempt':'🔌','Session Closed':'🔒',
+    'Fingerprinting':'🖐️','Key Exchange':'🔑','Failed Command':'❌','Unknown':'❓'
+  };
+
+  // Format Cowrie UTC timestamp to local readable time
+  function formatTime(timestamp) {
+    if (!timestamp) return 'N/A';
+    // Cowrie logs in UTC with Z suffix — parse correctly
+    const d = new Date(timestamp);
+    if (isNaN(d)) {
+      // Fallback: treat as local time (some Cowrie configs don't use UTC)
+      const local = new Date(timestamp.replace('Z', ''));
+      return local.toLocaleString('en-IN', { hour12: true, hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: 'short' });
+    }
+    return d.toLocaleString('en-IN', { hour12: true, hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: 'short' });
+  }
+
+  function showToast(msg, type) {
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+  }
+
+  // ─── FILTER FUNCTIONS ───────────────────────────────────────────────────────
+  function filterFeed(filterType, value) {
+    if (filterType === 'all') {
+      clearFilter();
+      return;
+    }
+    activeFilter = { type: filterType, value };
+    const label = document.getElementById('activeFilterLabel');
+    const labelText = document.getElementById('filterLabelText');
+    label.style.display = 'block';
+    labelText.textContent = filterType === 'attackType' ? `${value}` : `IP: ${value}`;
+    renderFeed(allAttacksCache);
+
+    // Highlight the active item
+    document.querySelectorAll('.attack-type-item').forEach(el => {
+      el.classList.toggle('active', el.dataset.type === value);
+    });
+    document.querySelectorAll('.ip-card').forEach(el => {
+      el.classList.toggle('active', el.dataset.ip === value);
+    });
+  }
+
+  function clearFilter() {
+    activeFilter = null;
+    document.getElementById('activeFilterLabel').style.display = 'none';
+    document.querySelectorAll('.attack-type-item,.ip-card').forEach(el => el.classList.remove('active'));
+    renderFeed(allAttacksCache);
+  }
+
+  // ─── DETAIL PANEL ───────────────────────────────────────────────────────────
+  function openDetailPanel(title, contentHtml) {
+    document.getElementById('detailTitle').textContent = title;
+    document.getElementById('detailContent').innerHTML = contentHtml;
+    document.getElementById('detailOverlay').classList.add('open');
+  }
+
+  function closeDetailPanel() {
+    document.getElementById('detailOverlay').classList.remove('open');
+  }
+
+  function closeDetail(e) {
+    if (e.target === document.getElementById('detailOverlay')) closeDetailPanel();
+  }
+
+  // Click attack type → open detail panel
+  function openAttackTypeDetail(type) {
+    filterFeed('attackType', type);
+    const filtered = allAttacksCache.filter(a => a.type === type);
+    const icon = typeIcons[type] || '❓';
+    const severityCounts = {};
+    filtered.forEach(a => { severityCounts[a.severity] = (severityCounts[a.severity] || 0) + 1; });
+    const uniqueIPs = [...new Set(filtered.map(a => a.ip))];
+
+    const statsHtml = `
+      <div class="detail-stat-row">
+        <div class="detail-stat"><div class="ds-val">${filtered.length}</div><div class="ds-lbl">Total Events</div></div>
+        <div class="detail-stat"><div class="ds-val">${uniqueIPs.length}</div><div class="ds-lbl">Unique IPs</div></div>
+        <div class="detail-stat"><div class="ds-val">${severityCounts['critical'] || 0}</div><div class="ds-lbl">Critical</div></div>
+      </div>
+    `;
+
+    const eventsHtml = filtered.slice(0, 50).map(a => `
+      <div class="detail-row">
+        <span class="dr-time">${formatTime(a.time)}</span>
+        <span class="dr-cmd" title="${a.command}">${a.command}</span>
+        <span class="dr-badge"><span class="severity-badge severity-${a.severity}">${a.severity}</span></span>
+      </div>
+    `).join('') || '<div class="no-data">No events found</div>';
+
+    const ipListHtml = uniqueIPs.map(ip => `
+      <div class="detail-row" style="cursor:pointer;" onclick="closeDetailPanel();openIPDetail('${ip}')">
+        <span style="font-family:monospace;color:var(--accent-red)">${ip}</span>
+        <span style="color:var(--text-muted);font-size:11px">${filtered.filter(a=>a.ip===ip).length} events → click for details</span>
+      </div>
+    `).join('');
+
+    openDetailPanel(`${icon} ${type}`, `
+      ${statsHtml}
+      <div class="detail-section"><h3>Recent Events (showing last 50)</h3>${eventsHtml}</div>
+      ${uniqueIPs.length > 0 ? `<div class="detail-section"><h3>Attacker IPs (${uniqueIPs.length})</h3>${ipListHtml}</div>` : ''}
+    `);
+  }
+
+  // Click IP → open detail panel
+  function openIPDetail(ip) {
+    filterFeed('ip', ip);
+    const filtered = allAttacksCache.filter(a => a.ip === ip);
+    const info = ipSummaryCache[ip] || {};
+    const commands = filtered.filter(a => a.eventid === 'cowrie.command.input');
+    const logins = filtered.filter(a => a.eventid === 'cowrie.login.failed' || a.eventid === 'cowrie.login.success');
+    const successLogins = filtered.filter(a => a.eventid === 'cowrie.login.success');
+
+    const statsHtml = `
+      <div class="detail-stat-row">
+        <div class="detail-stat"><div class="ds-val" style="color:var(--accent-red)">${filtered.length}</div><div class="ds-lbl">Total Events</div></div>
+        <div class="detail-stat"><div class="ds-val" style="color:var(--accent-orange)">${logins.length}</div><div class="ds-lbl">Login Attempts</div></div>
+        <div class="detail-stat"><div class="ds-val" style="color:var(--accent-green)">${commands.length}</div><div class="ds-lbl">Commands Run</div></div>
+      </div>
+    `;
+
+    // Timeline of all events
+    const timelineHtml = filtered.slice(0, 60).map(a => `
+      <div class="detail-row">
+        <span class="dr-time">${formatTime(a.time)}</span>
+        <span class="dr-cmd" title="${a.command}">${a.icon} ${a.command}</span>
+        <span class="dr-badge"><span class="severity-badge severity-${a.severity}">${a.severity}</span></span>
+      </div>
+    `).join('') || '<div class="no-data">No events</div>';
+
+    const isBlocked = info.blocked;
+    const blockBtnHtml = isBlocked
+      ? `<button onclick="unblockIP('${ip}')" style="background:linear-gradient(135deg,var(--accent-green),#047857);color:white;padding:8px 20px;border:none;border-radius:8px;cursor:pointer;font-weight:600;margin-bottom:16px;">✅ Unblock ${ip}</button>`
+      : `<button onclick="blockIP('${ip}')" style="background:linear-gradient(135deg,var(--accent-red),#b91c1c);color:white;padding:8px 20px;border:none;border-radius:8px;cursor:pointer;font-weight:600;margin-bottom:16px;">🛑 Block ${ip}</button>`;
+
+    openDetailPanel(`🌐 Attacker: ${ip}`, `
+      ${blockBtnHtml}
+      ${statsHtml}
+      <div class="detail-section"><h3>Full Activity Timeline</h3>${timelineHtml}</div>
+    `);
+  }
+
+  function openIPOverview() {
+    const ips = Object.keys(ipSummaryCache);
+    if (ips.length === 0) { showToast('No attacker IPs recorded yet', 'danger'); return; }
+    const html = ips.map(ip => {
+      const info = ipSummaryCache[ip];
+      return `
+        <div class="detail-row" style="cursor:pointer;" onclick="closeDetailPanel();openIPDetail('${ip}')">
+          <span style="font-family:monospace;color:var(--accent-red);font-weight:600">${ip}</span>
+          <span style="color:var(--text-muted);font-size:11px">Events: ${info.totalEvents} | Logins: ${info.loginAttempts} | Cmds: ${info.commands}</span>
+          <span class="severity-badge ${info.blocked ? 'severity-info' : 'severity-critical'}">${info.blocked ? 'BLOCKED' : 'ACTIVE'}</span>
+        </div>`;
+    }).join('');
+    openDetailPanel('👤 All Attacker IPs', `<div class="detail-section"><h3>${ips.length} Unique IPs Detected</h3>${html}</div>`);
+  }
+
+  function openBlockedIPsDetail() {
+    const res = fetch('/api/blocked-ips').then(r => r.json()).then(data => {
+      const ips = data.blockedIPs || [];
+      if (ips.length === 0) {
+        openDetailPanel('🚫 Blocked IPs', '<div class="no-data">No IPs are blocked yet.<br>Click 🛑 Block on any attacker to block them.</div>');
+        return;
+      }
+      const html = ips.map(ip => `
+        <div class="detail-row">
+          <span style="font-family:monospace;color:var(--text-muted);text-decoration:line-through">${ip}</span>
+          <button onclick="unblockIP('${ip}')" style="background:linear-gradient(135deg,var(--accent-green),#047857);color:white;padding:4px 12px;border:none;border-radius:6px;cursor:pointer;font-size:11px;">✅ Unblock</button>
+        </div>`).join('');
+      openDetailPanel(`🚫 Blocked IPs (${ips.length})`, `<div class="detail-section"><h3>Currently Blocked</h3>${html}</div>`);
+    });
+  }
+
+  // ─── BLOCK / UNBLOCK ────────────────────────────────────────────────────────
+  async function blockIP(ip) {
+    await fetch('/api/block-ip', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ip}) });
+    showToast(`🛑 Blocked: ${ip}`, 'danger');
+    closeDetailPanel();
+    fetchAttacks();
+  }
+
+  async function unblockIP(ip) {
+    await fetch('/api/unblock-ip', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ip}) });
+    showToast(`✅ Unblocked: ${ip}`, 'success');
+    closeDetailPanel();
+    fetchAttacks();
+  }
+
+  // ─── MONITORING TOGGLE ───────────────────────────────────────────────────────
+  function toggleMonitoring() {
+    isMonitoring = !isMonitoring;
+    const btn = document.getElementById('monitorToggle');
+    const status = document.getElementById('monitorStatus');
+    const dot = document.getElementById('pulseDot');
+    const li = document.getElementById('liveIndicator');
+    if (isMonitoring) {
+      btn.textContent = '⏹ Stop'; btn.className = 'btn-top btn-stop';
+      status.className = 'monitoring-status active';
+      document.getElementById('monitorText').textContent = 'Monitoring Active';
+      dot.className = 'pulse-dot'; li.style.display = 'flex';
+      startPolling(); showToast('🟢 Monitoring resumed', 'success');
+    } else {
+      btn.textContent = '▶ Start'; btn.className = 'btn-top btn-start';
+      status.className = 'monitoring-status stopped';
+      document.getElementById('monitorText').textContent = 'Monitoring Stopped';
+      dot.className = 'pulse-dot stopped'; li.style.display = 'none';
+      stopPolling(); showToast('🔴 Monitoring paused!', 'danger');
+    }
+  }
+
+  function startPolling() { fetchAttacks(); refreshInterval = setInterval(fetchAttacks, 3000); }
+  function stopPolling() { if (refreshInterval) clearInterval(refreshInterval); }
+
+  // ─── FETCH & RENDER ─────────────────────────────────────────────────────────
+  async function fetchAttacks() {
+    try {
+      const res = await fetch('/api/attacks');
+      const data = await res.json();
+
+      allAttacksCache = data.attacks || [];
+      ipSummaryCache = data.ipSummary || {};
+      sessionsCache = data.sessions || {};
+
+      document.getElementById('totalAttacks').textContent = data.stats.totalAttacks || 0;
+      document.getElementById('uniqueIPs').textContent = data.stats.uniqueIPs || 0;
+      document.getElementById('totalSessions').textContent = data.stats.totalSessions || 0;
+      document.getElementById('activeSessions').textContent = data.stats.activeSessions || 0;
+      document.getElementById('blockedIPs').textContent = data.stats.blockedIPs || 0;
+
+      renderAttackTypes(data.stats.attackTypes || {});
+      renderIPCards(ipSummaryCache);
+      renderFeed(allAttacksCache);
+    } catch(e) { console.error(e); }
+  }
+
+  function renderAttackTypes(types) {
+    const container = document.getElementById('attackTypesContainer');
+    const keys = Object.keys(types).sort((a,b) => types[b]-types[a]);
+    document.getElementById('attackTypeCount').textContent = `${keys.length} types`;
+    if (keys.length === 0) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">🔍</div><p>No attacks yet</p></div>';
+      return;
+    }
+    container.innerHTML = keys.map(type => `
+      <div class="attack-type-item ${activeFilter?.type==='attackType' && activeFilter?.value===type ? 'active' : ''}"
+           data-type="${type}"
+           onclick="openAttackTypeDetail('${type}')">
+        <div class="at-left">
+          <div class="at-icon">${typeIcons[type]||'❓'}</div>
+          <div class="at-name">${type}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px">
+          <div class="at-count">${types[type]}</div>
+          <span class="at-arrow">›</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderIPCards(summary) {
+    const container = document.getElementById('ipCardsContainer');
+    const ips = Object.keys(summary);
+    if (ips.length === 0) {
+      container.innerHTML = '<div class="empty-state"><div class="empty-icon">👻</div><p>No attackers yet</p></div>';
+      return;
+    }
+    container.innerHTML = ips.map(ip => {
+      const info = summary[ip];
+      return `
+        <div class="ip-card ${activeFilter?.type==='ip' && activeFilter?.value===ip ? 'active' : ''}"
+             data-ip="${ip}">
+          <div class="ip-card-header">
+            <span class="ip-address ${info.blocked?'blocked':''}">${ip}</span>
+            <div class="ip-actions">
+              <button class="btn-detail" onclick="openIPDetail('${ip}')">📋 Details</button>
+              ${info.blocked
+                ? `<button class="btn-block unblock" onclick="unblockIP('${ip}')">✅ Unblock</button>`
+                : `<button class="btn-block block" onclick="blockIP('${ip}')">🛑 Block</button>`}
+            </div>
+          </div>
+          <div class="ip-stats">
+            <div class="ip-stat">Events: <span>${info.totalEvents}</span></div>
+            <div class="ip-stat">Logins: <span>${info.loginAttempts}</span></div>
+            <div class="ip-stat">Commands: <span>${info.commands}</span></div>
+            <div class="ip-stat">Sessions: <span>${info.sessions}</span></div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderFeed(attacks) {
+    // Apply active filter
+    let visible = attacks;
+    if (activeFilter) {
+      if (activeFilter.type === 'attackType') {
+        visible = attacks.filter(a => a.type === activeFilter.value);
+      } else if (activeFilter.type === 'ip') {
+        visible = attacks.filter(a => a.ip === activeFilter.value);
+      }
+    }
+
+    const tbody = document.getElementById('feedTableBody');
+    if (visible.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-state"><div class="empty-icon">📡</div><p>No events match the filter.</p></td></tr>';
+      return;
+    }
+    tbody.innerHTML = visible.slice(0, 100).map(a => `
+      <tr style="${a.blocked?'opacity:.4':''}">
+        <td class="time-text">${formatTime(a.time)}</td>
+        <td class="ip-text" style="cursor:pointer" onclick="openIPDetail('${a.ip}')" title="Click to see all activity from ${a.ip}">${a.ip}</td>
+        <td class="type-cell" style="cursor:pointer" onclick="openAttackTypeDetail('${a.type}')" title="Click to filter by ${a.type}">${a.icon} ${a.type}</td>
+        <td><span class="severity-badge severity-${a.severity}">${a.severity}</span></td>
+        <td class="cmd-text" title="${a.command}">${a.command}</td>
+      </tr>
+    `).join('');
+  }
+
+  function adminLogout() { localStorage.clear(); window.location.href = '/login.html'; }
+
+  // ─── PORT MONITOR JS ─────────────────────────────────────────────────────
+  async function fetchPorts() {
+    try {
+      const res = await fetch('/api/ports');
+      const data = await res.json();
+      renderPorts(data.ports || []);
+    } catch(e) { console.error('Port scan error:', e); }
+  }
+
+  function renderPorts(ports) {
+    const grid = document.getElementById('portGrid');
+    const openCount = ports.filter(p => p.status === 'open').length;
+    const closedCount = ports.filter(p => p.status === 'blocked').length;
+    document.getElementById('openPortCount').textContent = `${openCount} open`;
+    document.getElementById('closedPortCount').textContent = `${closedCount} closed`;
+
+    if (ports.length === 0) {
+      grid.innerHTML = '<div class="empty-state"><div class="empty-icon">🔌</div><p>No open ports found</p></div>';
+      return;
+    }
+
+    grid.innerHTML = ports.map(p => `
+      <div class="port-card ${p.status === 'blocked' ? 'blocked' : ''}" id="portcard-${p.port}">
+        <div class="port-info">
+          <div class="port-number">:${p.port}</div>
+          <div class="port-name">${p.name}</div>
+          <span class="port-risk severity-badge severity-${p.risk}">${p.risk}</span>
+        </div>
+        <div class="port-actions">
+          <span class="port-status ${p.status === 'open' ? 'open' : 'blocked'}">
+            ${p.status === 'open' ? '🟢 OPEN' : '🔴 CLOSED'}
+          </span>
+          ${p.status === 'open'
+            ? `<button class="btn-port btn-close-port" onclick="portAction(${p.port}, 'close')">🔒 Close Port</button>`
+            : `<button class="btn-port btn-open-port" onclick="portAction(${p.port}, 'open')">🔓 Open Port</button>`
+          }
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function portAction(port, action) {
+    try {
+      const res = await fetch('/api/port-action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ port, action })
+      });
+      const data = await res.json();
+      const icon = action === 'close' ? '🔒' : '🔓';
+      const type = action === 'close' ? 'danger' : 'success';
+      showToast(`${icon} Port ${port} ${action === 'close' ? 'CLOSED' : 'OPENED'}`, type);
+      fetchPorts(); // Refresh port list
+    } catch(e) { console.error('Port action error:', e); }
+  }
+
+  // Start everything
+  startPolling();
+  fetchPorts(); // Initial port scan
+  setInterval(fetchPorts, 15000); // Refresh ports every 15 seconds
+</script>
+</body>
+</html>

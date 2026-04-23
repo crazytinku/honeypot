@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register — SecureChat</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body {
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0a0e1a;
+      overflow: hidden;
+    }
+    body::before, body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.2;
+      animation: float 8s ease-in-out infinite alternate;
+    }
+    body::before {
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, #10b981, #3b82f6);
+      top: -100px; right: -100px;
+    }
+    body::after {
+      width: 350px; height: 350px;
+      background: radial-gradient(circle, #8b5cf6, #6366f1);
+      bottom: -80px; left: -80px;
+      animation-delay: -4s;
+    }
+    @keyframes float {
+      from { transform: translate(0,0) scale(1); }
+      to { transform: translate(20px, 20px) scale(1.08); }
+    }
+    .card {
+      position: relative; z-index: 1;
+      background: rgba(26,35,50,0.85);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(16,185,129,0.2);
+      border-radius: 20px;
+      padding: 44px 40px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 32px;
+    }
+    .logo-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, #10b981, #3b82f6);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    .logo-text { font-size: 18px; font-weight: 700; color: #e8edf5; }
+    .logo-sub { font-size: 11px; color: #5a6478; text-transform: uppercase; letter-spacing: 1px; }
+    h2 { font-size: 24px; font-weight: 700; color: #e8edf5; margin-bottom: 6px; }
+    .sub-text { font-size: 13px; color: #8892a4; margin-bottom: 28px; }
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; font-weight: 500; color: #94a3b8; margin-bottom: 7px; }
+    .input-wrap { position: relative; }
+    .input-icon {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      font-size: 15px; opacity: 0.5;
+    }
+    input {
+      width: 100%;
+      padding: 12px 14px 12px 42px;
+      background: rgba(10,14,26,0.6);
+      border: 1px solid rgba(42,58,78,0.8);
+      border-radius: 10px;
+      color: #e8edf5;
+      font-size: 14px;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      transition: all 0.2s;
+    }
+    input:focus {
+      border-color: #10b981;
+      box-shadow: 0 0 0 3px rgba(16,185,129,0.15);
+    }
+    input::placeholder { color: #3d4a5c; }
+    .error-msg {
+      display: none; color: #f87171;
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+    .success-msg {
+      display: none; color: #34d399;
+      background: rgba(16,185,129,0.1);
+      border: 1px solid rgba(16,185,129,0.2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+    .btn-submit {
+      width: 100%;
+      padding: 13px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-top: 6px;
+    }
+    .btn-submit:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(16,185,129,0.4); }
+    .btn-submit.loading { opacity: 0.7; pointer-events: none; }
+    .strength-bar {
+      margin-top: 8px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(42,58,78,0.5);
+      overflow: hidden;
+    }
+    .strength-fill {
+      height: 100%;
+      border-radius: 2px;
+      width: 0%;
+      transition: all 0.3s;
+    }
+    .strength-weak .strength-fill { width: 33%; background: #ef4444; }
+    .strength-medium .strength-fill { width: 66%; background: #f59e0b; }
+    .strength-strong .strength-fill { width: 100%; background: #10b981; }
+    .strength-text { font-size: 11px; color: #5a6478; margin-top: 4px; }
+    .divider {
+      display: flex; align-items: center; gap: 12px;
+      margin: 22px 0; color: #3d4a5c; font-size: 12px;
+    }
+    .divider::before, .divider::after {
+      content: ''; flex: 1; height: 1px; background: rgba(42,58,78,0.8);
+    }
+    .link {
+      display: block; text-align: center;
+      color: #10b981; text-decoration: none; font-size: 13px; font-weight: 500;
+      transition: color 0.2s;
+    }
+    .link:hover { color: #34d399; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <div class="logo-icon">✨</div>
+    <div>
+      <div class="logo-text">SecureChat</div>
+      <div class="logo-sub">Create Your Account</div>
+    </div>
+  </div>
+  <h2>Create account</h2>
+  <p class="sub-text">Join SecureChat — private, encrypted messaging</p>
+  <div id="errorMsg" class="error-msg"></div>
+  <div id="successMsg" class="success-msg">✅ Account created! Redirecting...</div>
+  <form id="registerForm">
+    <div class="form-group">
+      <label>Username</label>
+      <div class="input-wrap">
+        <span class="input-icon">👤</span>
+        <input type="text" id="username" required placeholder="Choose a username" autocomplete="username">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Email address</label>
+      <div class="input-wrap">
+        <span class="input-icon">📧</span>
+        <input type="email" id="email" required placeholder="you@example.com" autocomplete="email">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <div class="input-wrap">
+        <span class="input-icon">🔑</span>
+        <input type="password" id="password" required placeholder="Create a strong password" oninput="checkStrength(this.value)">
+      </div>
+      <div class="strength-bar" id="strengthBar"><div class="strength-fill" id="strengthFill"></div></div>
+      <div class="strength-text" id="strengthText">Enter a password</div>
+    </div>
+    <button type="submit" class="btn-submit" id="submitBtn">Create Account →</button>
+  </form>
+  <div class="divider">already a member?</div>
+  <a href="/login.html" class="link">Sign in to your account</a>
+</div>
+<script>
+  function checkStrength(val) {
+    const bar = document.getElementById('strengthBar');
+    const text = document.getElementById('strengthText');
+    bar.className = 'strength-bar';
+    if (!val) { text.textContent = 'Enter a password'; return; }
+    if (val.length < 6) { bar.classList.add('strength-weak'); text.textContent = 'Weak password'; }
+    else if (val.length < 10 || !/[0-9]/.test(val)) { bar.classList.add('strength-medium'); text.textContent = 'Medium strength'; }
+    else { bar.classList.add('strength-strong'); text.textContent = 'Strong password ✓'; }
+  }
+
+  document.getElementById('registerForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('submitBtn');
+    const err = document.getElementById('errorMsg');
+    const suc = document.getElementById('successMsg');
+    btn.textContent = 'Creating account...'; btn.classList.add('loading');
+    err.style.display = 'none'; suc.style.display = 'none';
+    try {
+      const res = await fetch('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('username').value,
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        err.textContent = data.msg || 'Registration failed';
+        err.style.display = 'block';
+        btn.textContent = 'Create Account →'; btn.classList.remove('loading');
+      } else {
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('userId', data.userId);
+        localStorage.setItem('username', data.username);
+        localStorage.setItem('role', data.role || 'user');
+        suc.style.display = 'block';
+        setTimeout(() => window.location.href = '/chat.html', 1200);
+      }
+    } catch {
+      err.textContent = 'Server connection error.';
+      err.style.display = 'block';
+      btn.textContent = 'Create Account →'; btn.classList.remove('loading');
+    }
+  });
+</script>
+</body>
+</html>
