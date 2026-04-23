@@ -163,10 +163,6 @@ cat passwords.txt
 hydra -l root -P passwords.txt ssh://localhost:2222
 ```
 
-**Attack as tinku (with real password in list):**
-```bash
-hydra -l tinku -P passwords.txt ssh://localhost:2222
-```
 
 ### 3. Manual SSH Login (simulating a hacker inside)
 ```bash
@@ -285,7 +281,7 @@ xdg-open http://localhost:3000/register.html
 # Login: admin / admin123
 
 # Step 3: Run Hydra brute force attack
-hydra -l tinku -P passwords.txt ssh://localhost:2222
+hydra -l honeypot -P passwords.txt ssh://localhost:2222
 
 # Step 4: Watch the dashboard update live at:
 xdg-open http://localhost:3000/admin.html
