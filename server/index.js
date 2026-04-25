@@ -52,9 +52,9 @@ async function seedAdmin() {
 }
 
 // Routes
-app.use('/api', require('./routes/auth'));
+app.use('/api', require('./routes/auth')(io));
 app.use('/api', require('./routes/chat'));
-app.use('/api', require('./routes/honeypot'));
+app.use('/api', require('./routes/honeypot')(io));
 app.use('/api', require('./routes/ports'));
 
 // Default Route - goes to login

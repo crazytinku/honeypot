@@ -2,163 +2,957 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Chat | Secure Chat</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SecureChat | Messaging</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg-primary: #0a0e1a;
+      --bg-secondary: #111827;
+      --bg-card: #1a2332;
+      --bg-panel: #141d2b;
+      --border: #2a3a4e;
+      --text-primary: #e8edf5;
+      --text-secondary: #8892a4;
+      --text-muted: #5a6478;
+      --accent-blue: #3b82f6;
+      --accent-green: #10b981;
+      --accent-red: #ef4444;
+      --accent-purple: #8b5cf6;
+      --accent-orange: #f59e0b;
+      --nav-width: 70px;
+      --panel-width: 300px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg-primary); color: var(--text-primary); height: 100vh; overflow: hidden; display: flex; }
+
+    /* ── NAV RAIL ── */
+    .nav-rail {
+      width: var(--nav-width);
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: center;
+      padding: 14px 0; gap: 6px; z-index: 10; flex-shrink: 0;
+    }
+    .nav-logo {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+      border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      font-size: 18px; margin-bottom: 14px; flex-shrink: 0;
+    }
+    .nav-btn {
+      width: 44px; height: 44px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 20px; position: relative;
+      transition: all 0.2s; border: none; background: transparent; color: var(--text-muted);
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary); }
+    .nav-btn.active { background: rgba(59,130,246,0.15); color: var(--accent-blue); }
+    .nav-badge {
+      position: absolute; top: 5px; right: 5px;
+      min-width: 16px; height: 16px; background: var(--accent-red);
+      border-radius: 8px; font-size: 9px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      color: white; padding: 0 3px; display: none;
+    }
+    .nav-spacer { flex: 1; }
+
+    /* ── SIDE PANEL ── */
+    .side-panel {
+      width: var(--panel-width); background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0;
+    }
+    .panel-head { padding: 18px 16px 12px; border-bottom: 1px solid var(--border); }
+    .panel-head h2 { font-size: 17px; font-weight: 700; }
+    .panel-head p { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+    .search-box {
+      margin: 10px 12px; display: flex; align-items: center; gap: 8px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 12px;
+    }
+    .search-box input { background: none; border: none; outline: none; color: var(--text-primary); font-size: 13px; width: 100%; }
+    .search-box input::placeholder { color: var(--text-muted); }
+
+    .tab-content { display: none; flex: 1; overflow-y: auto; flex-direction: column; }
+    .tab-content.active { display: flex; }
+
+    /* ── USER LIST ── */
+    .user-item {
+      display: flex; align-items: center; gap: 11px;
+      padding: 11px 14px; cursor: pointer;
+      transition: background 0.15s;
+      border-bottom: 1px solid rgba(42,58,78,0.5);
+    }
+    .user-item:hover { background: rgba(255,255,255,0.03); }
+    .user-item.active { background: rgba(59,130,246,0.1); border-left: 3px solid var(--accent-blue); padding-left: 11px; }
+    .user-avatar {
+      width: 42px; height: 42px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 700; flex-shrink: 0; position: relative;
+    }
+    .user-avatar.online::after {
+      content: ''; position: absolute; bottom: 1px; right: 1px;
+      width: 10px; height: 10px; background: var(--accent-green);
+      border-radius: 50%; border: 2px solid var(--bg-panel);
+    }
+    .user-info { flex: 1; min-width: 0; }
+    .user-name { font-size: 13px; font-weight: 600; }
+    .user-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    .unread-badge {
+      min-width: 18px; height: 18px; background: var(--accent-green);
+      border-radius: 9px; font-size: 10px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      color: white; padding: 0 4px;
+    }
+
+    /* ── NOTIFICATIONS TAB ── */
+    .notif-item {
+      display: flex; align-items: flex-start; gap: 11px;
+      padding: 13px 14px; border-bottom: 1px solid rgba(42,58,78,0.5);
+      cursor: pointer; transition: background 0.15s;
+    }
+    .notif-item:hover { background: rgba(255,255,255,0.03); }
+    .notif-item.unread { background: rgba(59,130,246,0.06); border-left: 3px solid var(--accent-blue); padding-left: 11px; }
+    .notif-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; flex-shrink: 0;
+    }
+    .notif-body { flex: 1; min-width: 0; }
+    .notif-title { font-size: 13px; font-weight: 600; }
+    .notif-text { font-size: 12px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .notif-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+    .empty-panel { text-align: center; padding: 50px 20px; color: var(--text-muted); }
+    .empty-panel .ep-icon { font-size: 42px; margin-bottom: 12px; opacity: 0.6; }
+    .empty-panel p { font-size: 13px; }
+
+    /* ── PROFILE TAB ── */
+    .profile-hero {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 28px 20px 20px; border-bottom: 1px solid var(--border);
+    }
+    .profile-avatar-big {
+      width: 76px; height: 76px; border-radius: 50%;
+      font-size: 30px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 12px; border: 3px solid var(--accent-blue);
+    }
+    .profile-name-big { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .online-pill { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--accent-green); }
+    .online-dot { width: 8px; height: 8px; background: var(--accent-green); border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(16,185,129,0.4);}50%{box-shadow:0 0 0 6px rgba(16,185,129,0);} }
+    .profile-fields { padding: 14px; }
+    .profile-field {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;
+    }
+    .pf-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 4px; }
+    .pf-val { font-size: 14px; font-weight: 500; }
+
+    /* ── SETTINGS TAB ── */
+    .settings-group { padding: 14px; border-bottom: 1px solid var(--border); }
+    .settings-group h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 10px; }
+    .setting-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 13px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 10px; margin-bottom: 6px; cursor: pointer; transition: all 0.2s;
+    }
+    .setting-row:hover { border-color: rgba(59,130,246,0.4); }
+    .sr-left { display: flex; align-items: center; gap: 11px; }
+    .sr-icon { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; font-size: 17px; background: rgba(255,255,255,0.05); border-radius: 8px; }
+    .sr-text { font-size: 13px; font-weight: 500; }
+    .sr-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+    .toggle-sw { width: 38px; height: 21px; background: var(--border); border-radius: 11px; position: relative; transition: background 0.2s; flex-shrink: 0; }
+    .toggle-sw.on { background: var(--accent-blue); }
+    .toggle-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; background: white; border-radius: 50%; transition: transform 0.2s; }
+    .toggle-sw.on::after { transform: translateX(17px); }
+    .btn-logout-s {
+      width: 100%; padding: 12px; background: linear-gradient(135deg, var(--accent-red), #b91c1c);
+      color: white; border: none; border-radius: 10px; font-size: 14px; font-weight: 600;
+      cursor: pointer; margin-top: 6px; transition: all 0.2s;
+    }
+    .btn-logout-s:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(239,68,68,0.3); }
+
+    /* ── MAIN CHAT ── */
+    .chat-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-primary); position: relative; }
+    .chat-main::before {
+      content: ''; position: absolute; inset: 0;
+      background-image: linear-gradient(rgba(59,130,246,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(59,130,246,0.02) 1px, transparent 1px);
+      background-size: 30px 30px; pointer-events: none; z-index: 0;
+    }
+    .chat-header-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 18px; background: var(--bg-secondary); border-bottom: 1px solid var(--border);
+      position: relative; z-index: 1;
+    }
+    .ch-left { display: flex; align-items: center; gap: 11px; }
+    .ch-avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+    .ch-info h3 { font-size: 14px; font-weight: 600; }
+    .ch-status { font-size: 11px; color: var(--accent-green); }
+    .ch-status.offline { color: var(--text-muted); }
+    .ch-actions { display: flex; gap: 6px; }
+    .icon-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+    .icon-btn:hover { border-color: var(--accent-blue); color: var(--accent-blue); }
+
+    .chat-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); position: relative; z-index: 1; }
+    .ce-icon { font-size: 60px; opacity: 0.4; margin-bottom: 16px; }
+    .chat-empty h3 { font-size: 18px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
+    .chat-empty p { font-size: 13px; }
+
+    .messages-area { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 1; }
+    .msg-wrap { display: flex; flex-direction: column; }
+    .msg-wrap.sent { align-items: flex-end; }
+    .msg-wrap.received { align-items: flex-start; }
+    .msg-bubble {
+      max-width: 62%; padding: 9px 13px; border-radius: 16px;
+      font-size: 14px; line-height: 1.5; animation: msgPop 0.2s ease;
+    }
+    @keyframes msgPop { from { opacity:0; transform:scale(0.94) translateY(4px); } to { opacity:1; transform:scale(1) translateY(0); } }
+    .msg-bubble.sent { background: linear-gradient(135deg, #1e3a5f, #163050); border-bottom-right-radius: 4px; }
+    .msg-bubble.received { background: var(--bg-card); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .msg-meta { font-size: 10px; color: var(--text-muted); margin-top: 3px; padding: 0 3px; }
+
+    .date-sep { text-align: center; font-size: 11px; color: var(--text-muted); margin: 10px 0; }
+    .date-sep span { background: var(--bg-card); border: 1px solid var(--border); padding: 3px 12px; border-radius: 20px; }
+
+    .typing-bar { font-size: 12px; color: var(--text-muted); padding: 0 20px 4px; display: none; position: relative; z-index: 1; font-style: italic; }
+    .typing-bar.show { display: block; }
+
+    .input-bar {
+      padding: 10px 14px; background: var(--bg-secondary); border-top: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px; position: relative; z-index: 1;
+    }
+    .input-bar.disabled { opacity: 0.4; pointer-events: none; }
+    .msg-input {
+      flex: 1; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 22px; padding: 9px 16px; color: var(--text-primary);
+      font-size: 14px; outline: none; transition: border-color 0.2s; font-family: inherit;
+    }
+    .msg-input:focus { border-color: var(--accent-blue); }
+    .msg-input::placeholder { color: var(--text-muted); }
+    .send-btn {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-blue), #2563eb);
+      border: none; color: white; font-size: 17px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.2s;
+    }
+    .send-btn:hover { transform: scale(1.08); box-shadow: 0 4px 12px rgba(59,130,246,0.4); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── NOTIFICATIONS PREMIUM ── */
+    .notif-item {
+      display: flex; gap: 12px; padding: 14px; background: var(--bg-card);
+      border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px;
+      cursor: pointer; transition: all 0.2s; position: relative;
+    }
+    .notif-item:hover { border-color: var(--accent-blue); background: rgba(59,130,246,0.02); }
+    .notif-item.unread { border-left: 3px solid var(--accent-blue); background: rgba(59,130,246,0.04); }
+    .notif-avatar {
+      width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 700;
+    }
+    .notif-body { flex: 1; min-width: 0; }
+    .notif-title { font-size: 13px; font-weight: 700; color: var(--text-primary); margin-bottom: 2px; }
+    .notif-text { font-size: 11px; color: var(--text-muted); line-height: 1.4; word-wrap: break-word; }
+    .notif-time { font-size: 9px; color: var(--text-muted); margin-top: 5px; font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+    
+    .notif-item.type-chat .notif-avatar { background: rgba(59, 130, 246, 0.1); color: var(--accent-blue); }
+    .notif-item.type-login .notif-avatar { background: rgba(16, 185, 129, 0.1); color: var(--accent-green); }
+    .notif-item.type-attack .notif-avatar { background: rgba(239, 68, 68, 0.1); color: var(--accent-red); }
+
+    .notif-item.type-chat::after { content: 'tap to chat'; position: absolute; top: 14px; right: 14px; font-size: 8px; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 0.5px; }
+    .notif-item.type-login::after, .notif-item.type-attack::after { content: 'SECURITY'; position: absolute; top: 14px; right: 14px; font-size: 8px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.6; }
+
+    /* Alert Banner */
+    .alert-banner {
+      position: fixed; top: -100px; left: 0; right: 0; height: 60px;
+      display: flex; align-items: center; justify-content: center; gap: 15px;
+      color: white; font-weight: 700; font-size: 15px; z-index: 10000;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      box-shadow: 0 4px 30px rgba(0,0,0,0.5); backdrop-filter: blur(8px);
+    }
+    .alert-banner.show { top: 0; }
+    .alert-banner.attack { background: linear-gradient(90deg, rgba(239,68,68,0.95), rgba(185,28,28,0.95)); border-bottom: 2px solid var(--accent-red); }
+    .alert-banner.login { background: linear-gradient(90deg, rgba(16,185,129,0.95), rgba(5,150,105,0.95)); border-bottom: 2px solid var(--accent-green); }
+    .alert-btn { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4); color: white; padding: 5px 15px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s; }
+    .alert-btn:hover { background: white; color: var(--accent-red); }
+
+    /* Pulse animation for badge */
+    @keyframes pulse-red {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { transform: scale(1.2); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .nav-badge.pulse { animation: pulse-red 1s infinite; }
+
+    /* Toast */
+    .toast { position: fixed; bottom: 20px; right: 20px; padding: 11px 18px; border-radius: 10px; font-size: 13px; font-weight: 500; z-index: 9999; animation: toastSlide 0.3s ease; box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
+    .toast.info { background: linear-gradient(135deg, #1e3a5f, #163050); border: 1px solid rgba(59,130,246,0.4); color: var(--text-primary); }
+    .toast.success { background: linear-gradient(135deg, #064e3b, #065f46); border: 1px solid rgba(16,185,129,0.4); color: #34d399; }
+    @keyframes toastSlide { from { transform: translateY(16px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+  </style>
+
+
 </head>
 <body>
 
-  <div class="chat-layout">
-    <div class="sidebar">
-      <div class="sidebar-header">
-        <h3 id="myUsernameDisplay">Chats</h3>
-        <button class="logout-btn" onclick="logout()">Logout</button>
-      </div>
-      <div class="user-list" id="userList">
-        <!-- Users will be populated here -->
-      </div>
-    </div>
+<!-- ALERT BANNER -->
+<div class="alert-banner" id="alertBanner">
+  <span id="alertIcon">🛡️</span>
+  <span id="alertMsg">System Alert Detected</span>
+  <button class="alert-btn" onclick="hideAlertBanner()">Dismiss</button>
+</div>
 
-    <div class="chat-area">
-      <div class="chat-header">
-        <h3 id="chatWithTitle">Select a user to start chatting</h3>
+
+<!-- NAV RAIL -->
+<nav class="nav-rail">
+  <div class="nav-logo">💬</div>
+  <button class="nav-btn active" id="nav-chats" onclick="switchTab('chats')" title="Chats">
+    💬
+  </button>
+  <button class="nav-btn" id="nav-notifications" onclick="switchTab('notifications')" title="Notifications">
+    🔔
+    <span class="nav-badge" id="notifBadge">0</span>
+  </button>
+  <button class="nav-btn" id="nav-profile" onclick="switchTab('profile')" title="Profile">👤</button>
+  <div class="nav-spacer"></div>
+  <button class="nav-btn" id="nav-settings" onclick="switchTab('settings')" title="Settings">⚙️</button>
+</nav>
+
+<!-- SIDE PANEL -->
+<div class="side-panel">
+
+  <!-- CHATS TAB -->
+  <div class="tab-content active" id="tab-chats">
+    <div class="panel-head">
+      <h2>Chats</h2>
+      <p id="onlineCountText">Loading...</p>
+    </div>
+    <div class="search-box">
+      <span style="font-size:14px;color:var(--text-muted);">🔍</span>
+      <input type="text" id="searchInput" placeholder="Search users..." oninput="filterUsers(this.value)">
+    </div>
+    <div id="userList" style="flex:1;overflow-y:auto;"></div>
+  </div>
+
+  <!-- NOTIFICATIONS TAB -->
+  <div class="tab-content" id="tab-notifications">
+    <div class="panel-head">
+      <h2>Notifications</h2>
+      <p id="notifCountText">No new notifications</p>
+    </div>
+    <div style="padding:8px 12px;display:flex;justify-content:flex-end;">
+      <button onclick="clearNotifications()" style="background:none;border:1px solid var(--border);color:var(--text-muted);font-size:11px;padding:4px 10px;border-radius:6px;cursor:pointer;">Clear all</button>
+    </div>
+    <div id="notificationList" style="flex:1;overflow-y:auto;"></div>
+  </div>
+
+  <!-- PROFILE TAB -->
+  <div class="tab-content" id="tab-profile">
+    <div class="panel-head"><h2>Profile</h2></div>
+    <div class="profile-hero">
+      <div class="profile-avatar-big" id="profileAvatarBig"></div>
+      <div class="profile-name-big" id="profileNameBig"></div>
+      <div class="online-pill"><span class="online-dot"></span> Online</div>
+    </div>
+    <div class="profile-fields">
+      <div class="profile-field">
+        <div class="pf-label">Username</div>
+        <div class="pf-val" id="pfUsername">—</div>
       </div>
-      <div class="messages" id="messagesArea">
-        <!-- Messages will appear here -->
+      <div class="profile-field">
+        <div class="pf-label">User ID</div>
+        <div class="pf-val" id="pfUserId" style="font-family:monospace;font-size:11px;color:var(--text-muted);word-break:break-all;">—</div>
       </div>
-      <div class="message-input-area" id="inputArea" style="opacity: 0.5; pointer-events: none;">
-        <input type="text" id="messageInput" placeholder="Type a message..." disabled onkeypress="handleTyping(event)">
-        <button class="btn" style="width: auto; padding: 0 20px;" id="sendBtn" disabled onclick="sendMessage()">Send</button>
+      <div class="profile-field">
+        <div class="pf-label">Role</div>
+        <div class="pf-val" id="pfRole">—</div>
+      </div>
+      <div class="profile-field">
+        <div class="pf-label">Status</div>
+        <div class="pf-val" style="color:var(--accent-green);">🟢 Active & Online</div>
       </div>
     </div>
   </div>
 
-  <script>
-    const token = localStorage.getItem('token');
-    const myId = localStorage.getItem('userId');
-    const myUsername = localStorage.getItem('username');
-    const myRole = localStorage.getItem('role');
+  <!-- SETTINGS TAB -->
+  <div class="tab-content" id="tab-settings">
+    <div class="panel-head"><h2>Settings</h2><p>Customize your experience</p></div>
 
-    // Redirect if not logged in
-    if (!token) {
-      window.location.href = '/login.html';
+    <div class="settings-group">
+      <h3>Notifications</h3>
+      <div class="setting-row">
+        <div class="sr-left">
+          <div class="sr-icon">🔔</div>
+          <div>
+            <div class="sr-text">Message Alerts</div>
+            <div class="sr-sub">Show toast on new message</div>
+          </div>
+        </div>
+        <div class="toggle-sw on" id="toggleAlerts" onclick="toggleSetting('alerts', this)"></div>
+      </div>
+      <div class="setting-row">
+        <div class="sr-left">
+          <div class="sr-icon">📳</div>
+          <div>
+            <div class="sr-text">Typing Indicator</div>
+            <div class="sr-sub">Show when someone is typing</div>
+          </div>
+        </div>
+        <div class="toggle-sw on" id="toggleTyping" onclick="toggleSetting('typing', this)"></div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Messages</h3>
+      <div class="setting-row">
+        <div class="sr-left">
+          <div class="sr-icon">⏰</div>
+          <div>
+            <div class="sr-text">Show Timestamps</div>
+            <div class="sr-sub">Time on each message</div>
+          </div>
+        </div>
+        <div class="toggle-sw on" id="toggleTimestamps" onclick="toggleSetting('timestamps', this)"></div>
+      </div>
+      <div class="setting-row" onclick="clearNotifications()">
+        <div class="sr-left">
+          <div class="sr-icon">🗑️</div>
+          <div>
+            <div class="sr-text">Clear Notifications</div>
+            <div class="sr-sub">Remove all alerts</div>
+          </div>
+        </div>
+        <span style="color:var(--text-muted);">›</span>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Account</h3>
+      <div class="setting-row" style="cursor:default;">
+        <div class="sr-left">
+          <div class="sr-icon" id="settingsAvatarIcon" style="font-size:20px;font-weight:700;"></div>
+          <div>
+            <div class="sr-text" id="settingsUsername">Username</div>
+            <div class="sr-sub" id="settingsRole">Role: user</div>
+          </div>
+        </div>
+      </div>
+      <button class="btn-logout-s" onclick="logout()">🚪 Sign Out</button>
+    </div>
+  </div>
+
+</div><!-- /side-panel -->
+
+<!-- MAIN CHAT AREA -->
+<div class="chat-main">
+
+  <!-- Empty state -->
+  <div class="chat-empty" id="chatEmpty">
+    <div class="ce-icon">💬</div>
+    <h3>Select a conversation</h3>
+    <p>Choose someone from the left to start chatting</p>
+  </div>
+
+  <!-- Active chat (hidden initially) -->
+  <div id="activeChatArea" style="display:none;flex:1;flex-direction:column;">
+    <div class="chat-header-bar">
+      <div class="ch-left">
+        <div class="ch-avatar" id="chatHeaderAvatar"></div>
+        <div class="ch-info">
+          <h3 id="chatHeaderName">—</h3>
+          <div class="ch-status offline" id="chatHeaderStatus">Offline</div>
+        </div>
+      </div>
+      <div class="ch-actions">
+        <button class="icon-btn" title="View profile" onclick="switchTab('profile')">👤</button>
+        <button class="icon-btn" title="Notifications" onclick="switchTab('notifications')">🔔</button>
+      </div>
+    </div>
+
+    <div class="messages-area" id="messagesArea"></div>
+    <div class="typing-bar" id="typingBar"></div>
+
+    <div class="input-bar disabled" id="inputBar">
+      <input type="text" class="msg-input" id="messageInput" placeholder="Type a message..." onkeypress="handleKey(event)" oninput="handleTypingInput()">
+      <button class="send-btn" onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const token = localStorage.getItem('token');
+  const myId = localStorage.getItem('userId');
+  const myUsername = localStorage.getItem('username') || 'User';
+  const myRole = localStorage.getItem('role');
+
+  if (!token) window.location.href = '/login.html';
+  if (myRole === 'admin') window.location.href = '/admin.html';
+
+  // ── Settings ──
+  const settings = { alerts: true, typing: true, timestamps: true };
+
+  // ── Populate profile ──
+  function getAvatarColor(name) {
+    const colors = [
+      'linear-gradient(135deg,#3b82f6,#1d4ed8)',
+      'linear-gradient(135deg,#8b5cf6,#6d28d9)',
+      'linear-gradient(135deg,#10b981,#047857)',
+      'linear-gradient(135deg,#f59e0b,#d97706)',
+      'linear-gradient(135deg,#ef4444,#b91c1c)',
+      'linear-gradient(135deg,#06b6d4,#0e7490)',
+    ];
+    return colors[myUsername.charCodeAt(0) % colors.length];
+  }
+
+  function getColorFor(name) {
+    const colors = [
+      'linear-gradient(135deg,#3b82f6,#1d4ed8)',
+      'linear-gradient(135deg,#8b5cf6,#6d28d9)',
+      'linear-gradient(135deg,#10b981,#047857)',
+      'linear-gradient(135deg,#f59e0b,#d97706)',
+      'linear-gradient(135deg,#ef4444,#b91c1c)',
+      'linear-gradient(135deg,#06b6d4,#0e7490)',
+    ];
+    return colors[name.charCodeAt(0) % colors.length];
+  }
+
+  const avatarBig = document.getElementById('profileAvatarBig');
+  avatarBig.textContent = myUsername.charAt(0).toUpperCase();
+  avatarBig.style.background = getAvatarColor(myUsername);
+  document.getElementById('profileNameBig').textContent = myUsername;
+  document.getElementById('pfUsername').textContent = myUsername;
+  document.getElementById('pfUserId').textContent = myId;
+  document.getElementById('pfRole').textContent = myRole || 'user';
+  document.getElementById('settingsUsername').textContent = myUsername;
+  document.getElementById('settingsRole').textContent = `Role: ${myRole || 'user'}`;
+  document.getElementById('settingsAvatarIcon').textContent = myUsername.charAt(0).toUpperCase();
+  document.getElementById('settingsAvatarIcon').style.background = getAvatarColor(myUsername);
+
+  // ── Tab switching ──
+  function switchTab(tab) {
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(`tab-${tab}`).classList.add('active');
+    document.getElementById(`nav-${tab}`).classList.add('active');
+    if (tab === 'notifications') {
+      markNotifsRead();
+      stopTitleFlash();
+      hideAlertBanner();
     }
-    // Admins should not be on the chat page — send them to the admin panel
-    if (myRole === 'admin') {
-      window.location.href = '/admin.html';
+  }
+
+
+  // ── Socket setup ──
+  const socket = io();
+  let currentChatUserId = null;
+  let currentChatUsername = null;
+  let onlineSet = new Set();
+  let allUsers = [];
+  let unreadCounts = {};
+  let notifications = [];
+  let typingTimeout = null;
+
+  socket.emit('addUser', myId);
+
+  socket.on('onlineUsers', (ids) => {
+    onlineSet = new Set(ids);
+    renderUsers();
+    updateChatHeaderStatus();
+  });
+
+  socket.on('receiveMessage', (data) => {
+    const sender = allUsers.find(u => u._id === data.senderId);
+    const senderName = sender ? sender.username : 'Someone';
+
+    const isActiveChat = data.senderId === currentChatUserId;
+    const isOnChatsTab = document.getElementById('tab-chats').classList.contains('active');
+
+    // Always show message in chat area if it's from current chat user
+    if (isActiveChat) {
+      appendMessage(data.message, 'received', data.timestamp);
     }
-    
-    document.getElementById('myUsernameDisplay').textContent = myUsername;
 
-    const socket = io();
-    let currentChatUserId = null;
-    let onlineUsersSet = new Set();
-
-    socket.emit('addUser', myId);
-
-    socket.on('onlineUsers', (userIds) => {
-      onlineUsersSet = new Set(userIds);
+    if (isActiveChat && isOnChatsTab) {
+      // User is ACTIVELY reading chats tab with this conversation open
+      // Use new object signature
+      addNotification({
+        senderId: data.senderId,
+        senderName: senderName,
+        message: data.message,
+        type: 'chat',
+        alreadyRead: true
+      });
+    } else {
+      // User is on another tab OR not chatting with this person → show as UNREAD
+      unreadCounts[data.senderId] = (unreadCounts[data.senderId] || 0) + 1;
+      addNotification({
+        senderId: data.senderId,
+        senderName: senderName,
+        message: data.message,
+        type: 'chat',
+        alreadyRead: false
+      });
       renderUsers();
-    });
-
-    socket.on('receiveMessage', (data) => {
-      // If the message is from the person we are currently chatting with, append it
-      if (data.senderId === currentChatUserId) {
-        appendMessage(data.message, 'received');
-      } else {
-        // Can optionally show a notification badge on the user list
+      if (settings.alerts) {
+        showToast(`💬 ${senderName}: ${data.message.substring(0, 50)}`);
+        playNotifSound();
+        showDesktopNotif(senderName, data.message);
+        flashTitle(`(💬) New Message from ${senderName}`);
       }
+    }
+  });
+
+
+
+
+  socket.on('userTyping', (data) => {
+    if (!settings.typing) return;
+    if (data.senderId === currentChatUserId) {
+      const bar = document.getElementById('typingBar');
+      bar.textContent = `${currentChatUsername} is typing...`;
+      bar.classList.add('show');
+      clearTimeout(typingTimeout);
+      typingTimeout = setTimeout(() => bar.classList.remove('show'), 2500);
+    }
+  });
+
+  // ── User list ──
+  async function fetchUsers() {
+    const res = await fetch('/api/users');
+    allUsers = await res.json();
+    renderUsers();
+  }
+
+  function renderUsers(filter = '') {
+    const list = document.getElementById('userList');
+    const visible = allUsers.filter(u => u._id !== myId && u.username.toLowerCase().includes(filter.toLowerCase()));
+    if (visible.length === 0) {
+      list.innerHTML = `<div class="empty-panel"><div class="ep-icon">👥</div><p>No users found</p></div>`;
+      return;
+    }
+    list.innerHTML = visible.map(u => {
+      const isOnline = onlineSet.has(u._id);
+      const unread = unreadCounts[u._id] || 0;
+      const isActive = currentChatUserId === u._id;
+      const color = getColorFor(u.username);
+      return `
+        <div class="user-item ${isActive ? 'active' : ''}" onclick="selectUser('${u._id}', '${u.username}')">
+          <div class="user-avatar ${isOnline ? 'online' : ''}" style="background:${color}">
+            ${u.username.charAt(0).toUpperCase()}
+          </div>
+          <div class="user-info">
+            <div class="user-name">${u.username}</div>
+            <div class="user-sub">${isOnline ? '🟢 Online' : '⚫ Offline'}</div>
+          </div>
+          <div class="user-meta">
+            ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+
+    const onlineCnt = allUsers.filter(u => u._id !== myId && onlineSet.has(u._id)).length;
+    document.getElementById('onlineCountText').textContent = `${visible.length} users · ${onlineCnt} online`;
+  }
+
+  function filterUsers(val) { renderUsers(val); }
+
+  // ── Select user / open chat ──
+  async function selectUser(userId, username) {
+    currentChatUserId = userId;
+    currentChatUsername = username;
+    unreadCounts[userId] = 0;
+    renderUsers();
+
+    const color = getColorFor(username);
+    const av = document.getElementById('chatHeaderAvatar');
+    av.textContent = username.charAt(0).toUpperCase();
+    av.style.background = color;
+    document.getElementById('chatHeaderName').textContent = username;
+    updateChatHeaderStatus();
+
+    document.getElementById('chatEmpty').style.display = 'none';
+    const area = document.getElementById('activeChatArea');
+    area.style.display = 'flex';
+    document.getElementById('inputBar').classList.remove('disabled');
+    document.getElementById('typingBar').classList.remove('show');
+
+    const res = await fetch(`/api/messages/${userId}?myId=${myId}`);
+    const messages = await res.json();
+    const ma = document.getElementById('messagesArea');
+    ma.innerHTML = '';
+    messages.forEach(m => {
+      const type = m.senderId === myId ? 'sent' : 'received';
+      appendMessage(m.message, type, m.timestamp);
     });
-
-    let allUsers = [];
-
-    async function fetchUsers() {
-      const res = await fetch('/api/users');
-      allUsers = await res.json();
-      renderUsers();
+    ma.scrollTop = ma.scrollHeight;
+    document.getElementById('messageInput').focus();
+    if (document.getElementById('tab-chats').classList.contains('active') === false) {
+      switchTab('chats');
     }
+  }
 
-    function renderUsers() {
-      const list = document.getElementById('userList');
-      list.innerHTML = '';
+  function updateChatHeaderStatus() {
+    if (!currentChatUserId) return;
+    const isOnline = onlineSet.has(currentChatUserId);
+    const el = document.getElementById('chatHeaderStatus');
+    el.textContent = isOnline ? 'Online' : 'Offline';
+    el.className = `ch-status ${isOnline ? '' : 'offline'}`;
+  }
+
+  function appendMessage(text, type, ts = null) {
+    const ma = document.getElementById('messagesArea');
+    const wrap = document.createElement('div');
+    wrap.className = `msg-wrap ${type}`;
+    const t = ts ? new Date(ts) : new Date();
+    const timeStr = t.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    wrap.innerHTML = `
+      <div class="msg-bubble ${type}">${escapeHtml(text)}</div>
+      ${settings.timestamps ? `<div class="msg-meta">${timeStr}${type === 'sent' ? ' ✓✓' : ''}</div>` : ''}
+    `;
+    ma.appendChild(wrap);
+    ma.scrollTop = ma.scrollHeight;
+  }
+
+  function escapeHtml(t) {
+    return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function sendMessage() {
+    const input = document.getElementById('messageInput');
+    const val = input.value.trim();
+    if (!val || !currentChatUserId) return;
+    socket.emit('sendMessage', { senderId: myId, receiverId: currentChatUserId, message: val });
+    appendMessage(val, 'sent');
+    input.value = '';
+  }
+
+  function handleKey(e) { if (e.key === 'Enter') sendMessage(); }
+
+  let typingTimeout = null;
+
+  // Load from storage
+  notifications = JSON.parse(localStorage.getItem(`notis_${myId}`) || '[]');
+
+  function saveNotis() {
+    localStorage.setItem(`notis_${myId}`, JSON.stringify(notifications));
+  }
+
+  socket.on('notification', (noti) => {
+    // Map backend types if they differ
+    const type = noti.type || 'chat';
+    addNotification({
+      id: noti.id,
+      senderId: noti.senderId || 'system',
+      senderName: noti.title || 'System',
+      message: noti.message,
+      type: type, // 'chat', 'login', 'attack'
+      alreadyRead: false,
+      time: noti.time ? new Date(noti.time) : new Date()
+    });
+    
+    if (settings.alerts) {
+      showToast(`🔔 ${noti.title}: ${noti.message.substring(0, 30)}...`);
+      playNotifSound();
+      showDesktopNotif(noti.title, noti.message);
       
-      allUsers.forEach(user => {
-        if (user._id === myId) return; // Don't show ourselves
+      // TRIGGER SYSTEM ALERT BANNER for Security events
+      if (type === 'attack' || type === 'login') {
+        showAlertBanner(noti.message, type);
+      }
+    }
+  });
 
-        const isOnline = onlineUsersSet.has(user._id);
-        
-        const div = document.createElement('div');
-        div.className = `user-item ${currentChatUserId === user._id ? 'active' : ''}`;
-        div.onclick = () => selectUser(user._id, user.username);
-        
-        div.innerHTML = `
-          <div class="status-dot ${isOnline ? 'online' : ''}"></div>
-          <div>${user.username}</div>
-        `;
-        list.appendChild(div);
-      });
+
+  function addNotification({ id, senderId, senderName, message, type = 'chat', alreadyRead = false, time = new Date() }) {
+    notifications.unshift({
+      id: id || Date.now() + Math.random(),
+      senderId, senderName, message,
+      type, // 'chat' = disappears, 'login'/'attack' = stays
+      time,
+      read: alreadyRead
+    });
+    // Keep last 40
+    if (notifications.length > 40) notifications.pop();
+    
+    saveNotis();
+    updateNotifBadge();
+    renderNotifications();
+  }
+
+  // ── VISUAL ALERTS ──
+  let titleFlashInterval = null;
+  const originalTitle = document.title;
+
+  function showAlertBanner(msg, type = 'attack') {
+    const banner = document.getElementById('alertBanner');
+    const msgEl = document.getElementById('alertMsg');
+    const iconEl = document.getElementById('alertIcon');
+    
+    banner.className = `alert-banner show ${type}`;
+    msgEl.textContent = msg;
+    iconEl.textContent = type === 'attack' ? '🛡️' : '🔑';
+    
+    flashTitle(type === 'attack' ? '⚠️ SECURITY ALERT' : '🔑 LOGIN NOTICE');
+  }
+
+  function hideAlertBanner() {
+    document.getElementById('alertBanner').classList.remove('show');
+    stopTitleFlash();
+  }
+
+  function flashTitle(alertMsg) {
+    stopTitleFlash();
+    titleFlashInterval = setInterval(() => {
+      document.title = document.title === originalTitle ? alertMsg : originalTitle;
+    }, 1000);
+  }
+
+  function stopTitleFlash() {
+    clearInterval(titleFlashInterval);
+    document.title = originalTitle;
+  }
+
+  function updateNotifBadge() {
+    const unread = notifications.filter(n => !n.read).length;
+    const badge = document.getElementById('notifBadge');
+    if (unread > 0) {
+      badge.style.display = 'flex';
+      badge.textContent = unread > 9 ? '9+' : unread;
+      // Add pulse if security events are unread
+      const hasSecurity = notifications.some(n => !n.read && (n.type === 'attack' || n.type === 'login'));
+      if (hasSecurity) badge.classList.add('pulse');
+      else badge.classList.remove('pulse');
+    } else {
+      badge.style.display = 'none';
+      badge.classList.remove('pulse');
+    }
+    document.getElementById('notifCountText').textContent = unread > 0 ? `${unread} new alerts` : 'All caught up';
+  }
+
+
+  function markNotifsRead() {
+    notifications.forEach(n => n.read = true);
+    saveNotis();
+    updateNotifBadge();
+    renderNotifications();
+  }
+
+  function renderNotifications() {
+    const list = document.getElementById('notificationList');
+    if (notifications.length === 0) {
+      list.innerHTML = `<div class="empty-panel" style="padding:40px;"><div class="ep-icon">🔔</div><p>No notifications yet</p></div>`;
+      return;
     }
 
-    async function selectUser(userId, username) {
-      currentChatUserId = userId;
-      document.getElementById('chatWithTitle').textContent = `Chat with ${username}`;
+    list.innerHTML = notifications.map(n => {
+      const icon = n.type === 'chat' ? '💬' : (n.type === 'login' ? '🔑' : '🛡️');
+      const timeStr = new Date(n.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
       
-      // Enable input
-      document.getElementById('inputArea').style.opacity = '1';
-      document.getElementById('inputArea').style.pointerEvents = 'auto';
-      document.getElementById('messageInput').disabled = false;
-      document.getElementById('sendBtn').disabled = false;
-      
-      renderUsers(); // To update active state
-      
-      // Fetch messages
-      const res = await fetch(`/api/messages/${userId}?myId=${myId}`);
-      const messages = await res.json();
-      
-      const messagesArea = document.getElementById('messagesArea');
-      messagesArea.innerHTML = '';
-      
-      messages.forEach(m => {
-        const type = m.senderId === myId ? 'sent' : 'received';
-        appendMessage(m.message, type);
-      });
+      return `
+      <div class="notif-item type-${n.type} ${!n.read ? 'unread' : ''}" onclick="handleNotiClick('${n.id}', '${n.senderId}', '${n.senderName}', '${n.type}')">
+        <div class="notif-avatar">
+          ${icon}
+        </div>
+        <div class="notif-body">
+          <div class="notif-title">${n.senderName}</div>
+          <div class="notif-text">${escapeHtml(n.message)}</div>
+          <div class="notif-time">${timeStr}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function handleNotiClick(notifId, userId, username, type) {
+    if (type === 'chat' || type === 'message') {
+      // Disappear on click
+      notifications = notifications.filter(n => String(n.id) !== String(notifId));
+      saveNotis();
+      updateNotifBadge();
+      renderNotifications();
+      // If it has a userId, open the chat
+      if (userId !== 'system') {
+        goToChat(userId, username);
+      }
+    } else {
+      // Security events/System stay permanently
+      const n = notifications.find(n => String(n.id) === String(notifId));
+      if (n) {
+        n.read = true;
+        saveNotis();
+        updateNotifBadge();
+        renderNotifications();
+        showToast('🛡️ Security log preserved');
+      }
     }
+  }
 
-    function appendMessage(text, type) {
-      const messagesArea = document.getElementById('messagesArea');
-      const div = document.createElement('div');
-      div.className = `message ${type}`;
-      div.textContent = text;
-      messagesArea.appendChild(div);
-      messagesArea.scrollTop = messagesArea.scrollHeight;
+  function goToChat(userId, username) {
+    switchTab('chats');
+    selectUser(userId, username);
+  }
+
+  function clearNotifications() {
+    if (confirm('Clear your security and message logs?')) {
+      notifications = [];
+      saveNotis();
+      updateNotifBadge();
+      renderNotifications();
     }
+  }
+  // ── Settings toggles ──
 
-    function sendMessage() {
-      const val = document.getElementById('messageInput').value.trim();
-      if (!val || !currentChatUserId) return;
+  function toggleSetting(key, el) {
+    settings[key] = !settings[key];
+    el.classList.toggle('on', settings[key]);
+  }
 
-      socket.emit('sendMessage', {
-        senderId: myId,
-        receiverId: currentChatUserId,
-        message: val
-      });
+  function logout() {
+    localStorage.clear();
+    window.location.href = '/login.html';
+  }
 
-      appendMessage(val, 'sent');
-      document.getElementById('messageInput').value = '';
+  // ── Toast ──
+  function showToast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast info';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+
+  // ── DESKTOP & SOUND NOTIFS ──
+  const notifSound = new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YTdvT18AZFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=');
+
+  function playNotifSound() {
+    if (settings.alerts) notifSound.play().catch(e => {});
+  }
+
+  function showDesktopNotif(title, msg) {
+    if (Notification.permission === 'granted' && settings.alerts) {
+      new Notification(title, { body: msg, icon: '/favicon.ico' });
     }
+  }
 
-    function handleTyping(e) {
-      if (e.key === 'Enter') sendMessage();
-    }
+  // Request notification permission
+  if (Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+    Notification.requestPermission();
+  }
 
-    function logout() {
-      localStorage.clear();
-      window.location.href = '/login.html';
-    }
+  // ── Init ──
 
-    fetchUsers();
-
-  </script>
+  fetchUsers();
+  renderNotifications();
+</script>
 </body>
 </html>

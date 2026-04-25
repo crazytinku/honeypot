@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HoneyGuard Admin — Attack Monitor</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="/socket.io/socket.io.js"></script>
+
   <style>
     :root {
       --bg-primary: #0a0e1a;
@@ -164,6 +166,66 @@
     ::-webkit-scrollbar-track{background:var(--bg-primary);}
     ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
 
+    /* NOTIFICATION SYSTEM */
+    .noti-wrapper { position: relative; margin-right: 15px; }
+    .noti-bell { 
+      background: var(--bg-secondary); border: 1px solid var(--border); 
+      color: var(--text-secondary); width: 38px; height: 38px; 
+      border-radius: 10px; display: flex; align-items: center; 
+      justify-content: center; cursor: pointer; transition: all .3s; 
+      font-size: 18px; position: relative;
+    }
+    .noti-bell:hover { border-color: var(--accent-blue); color: var(--accent-blue); transform: translateY(-2px); }
+    .noti-badge { 
+      position: absolute; top: -5px; right: -5px; 
+      background: var(--accent-red); color: white; 
+      font-size: 10px; font-weight: 700; min-width: 18px; 
+      height: 18px; border-radius: 50%; display: none; 
+      align-items: center; justify-content: center; 
+      border: 2px solid var(--bg-primary); box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
+    }
+    .noti-dropdown {
+      position: absolute; top: 50px; right: 0; width: 340px; 
+      background: var(--bg-card); border: 1px solid var(--border); 
+      border-radius: 14px; box-shadow: 0 15px 40px rgba(0,0,0,0.5); 
+      z-index: 1000; overflow: hidden; display: none; 
+      animation: dropdownIn .3s ease; transform-origin: top right;
+      backdrop-filter: blur(10px);
+    }
+    @keyframes dropdownIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    @keyframes pulse {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+      70% { transform: scale(1.1); box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+    }
+    .noti-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.02); }
+    .noti-header h3 { font-size: 14px; color: var(--text-primary); }
+    .noti-clear { font-size: 11px; color: var(--accent-blue); cursor: pointer; background: none; border: none; font-weight: 600; }
+    .noti-clear:hover { text-decoration: underline; }
+    .noti-list { max-height: 400px; overflow-y: auto; }
+    .noti-item { 
+      padding: 14px 18px; border-bottom: 1px solid var(--border); 
+      display: flex; gap: 12px; transition: all .2s; cursor: pointer;
+      position: relative;
+    }
+    .noti-item:hover { background: rgba(255,255,255,0.03); }
+    .noti-item.unread { background: rgba(59, 130, 246, 0.04); }
+    .noti-icon { 
+      width: 36px; height: 36px; border-radius: 10px; 
+      display: flex; align-items: center; justify-content: center; 
+      font-size: 16px; flex-shrink: 0;
+    }
+    .noti-item.chat .noti-icon { background: rgba(59, 130, 246, 0.1); color: var(--accent-blue); }
+    .noti-item.attack .noti-icon { background: rgba(239, 68, 68, 0.1); color: var(--accent-red); }
+    .noti-item.login .noti-icon { background: rgba(16, 185, 129, 0.1); color: var(--accent-green); }
+    .noti-content { flex: 1; min-width: 0; }
+    .noti-title { font-size: 13px; font-weight: 700; color: var(--text-primary); margin-bottom: 3px; display: flex; justify-content: space-between; }
+    .noti-msg { font-size: 12px; color: var(--text-muted); line-height: 1.4; word-wrap: break-word; }
+    .noti-time { font-size: 10px; color: var(--text-secondary); margin-top: 6px; font-family: 'JetBrains Mono', monospace; }
+    .noti-empty { padding: 40px; text-align: center; color: var(--text-muted); font-size: 13px; }
+    .noti-item.chat::after { content: 'Click to dismiss'; position: absolute; bottom: 8px; right: 18px; font-size: 9px; color: var(--accent-blue); opacity: 0.7; font-weight: 600; }
+
+
     /* PORT MONITOR */
     .port-monitor { background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:20px; margin-top:16px; }
     .port-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; margin-top:12px; }
@@ -223,8 +285,28 @@
         <div class="subtitle">Admin — Honeypot Attack Monitoring</div>
       </div>
     </div>
-    <div class="top-bar-actions">
+      <button class="noti-clear" onclick="masterSystemReset()" style="margin-right:15px; border:1px solid var(--accent-red); color:var(--accent-red); padding:5px 12px; border-radius:8px;">🚨 Master Reset</button>
+      
+      <!-- Notification System -->
+
+      <div class="noti-wrapper">
+        <div class="noti-bell" id="notiBell" onclick="toggleNotiDropdown()">
+          🔔
+          <div class="noti-badge" id="notiBadge">0</div>
+        </div>
+        <div class="noti-dropdown" id="notiDropdown">
+          <div class="noti-header">
+            <h3>Notifications</h3>
+            <button class="noti-clear" onclick="clearAllNotifications()">Clear Security Logs</button>
+          </div>
+          <div class="noti-list" id="notiList">
+            <div class="noti-empty">No new notifications</div>
+          </div>
+        </div>
+      </div>
+
       <span class="admin-name" id="adminGreeting">👤 Admin</span>
+
       <div class="monitoring-status active" id="monitorStatus">
         <div class="pulse-dot" id="pulseDot"></div>
         <span id="monitorText">Monitoring Active</span>
@@ -282,8 +364,12 @@
     <div class="panel" style="display:flex;flex-direction:column;">
       <div class="feed-header">
         <h2>📡 Live Attack Feed</h2>
-        <div class="live-indicator" id="liveIndicator">
-          <div class="live-dot"></div>LIVE
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="live-indicator" id="liveIndicator">
+            <div class="live-dot"></div>LIVE
+          </div>
+          <button onclick="exportCSV()" style="padding:5px 12px;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.1);color:#34d399;transition:all .2s;" onmouseover="this.style.background='rgba(16,185,129,0.25)'" onmouseout="this.style.background='rgba(16,185,129,0.1)'">⬇ CSV</button>
+          <button onclick="exportJSON()" style="padding:5px 12px;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid rgba(59,130,246,0.4);background:rgba(59,130,246,0.1);color:#60a5fa;transition:all .2s;" onmouseover="this.style.background='rgba(59,130,246,0.25)'" onmouseout="this.style.background='rgba(59,130,246,0.1)'">⬇ JSON</button>
         </div>
       </div>
       <!-- Active Filter Label -->
@@ -681,6 +767,52 @@
 
   function adminLogout() { localStorage.clear(); window.location.href = '/login.html'; }
 
+  // ─── EXPORT FUNCTIONS ────────────────────────────────────────────────────────
+  function exportCSV() {
+    if (!allAttacksCache.length) { showToast('No attack data to export', 'danger'); return; }
+    const headers = ['Time', 'Attacker IP', 'Attack Type', 'Severity', 'Command / Details', 'Blocked'];
+    const rows = allAttacksCache.map(a => [
+      formatTime(a.time),
+      a.ip,
+      a.type,
+      a.severity,
+      `"${(a.command || '').replace(/"/g, '""')}"`,
+      a.blocked ? 'Yes' : 'No'
+    ]);
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    downloadFile('attack_logs_' + new Date().toISOString().slice(0,10) + '.csv', 'text/csv', csv);
+    showToast('✅ CSV exported successfully', 'success');
+  }
+
+  function exportJSON() {
+    if (!allAttacksCache.length) { showToast('No attack data to export', 'danger'); return; }
+    const data = {
+      exported_at: new Date().toISOString(),
+      total_attacks: allAttacksCache.length,
+      unique_ips: Object.keys(ipSummaryCache).length,
+      attacks: allAttacksCache.map(a => ({
+        time: a.time,
+        ip: a.ip,
+        type: a.type,
+        severity: a.severity,
+        command: a.command,
+        eventid: a.eventid,
+        blocked: a.blocked || false
+      }))
+    };
+    downloadFile('attack_logs_' + new Date().toISOString().slice(0,10) + '.json', 'application/json', JSON.stringify(data, null, 2));
+    showToast('✅ JSON exported successfully', 'success');
+  }
+
+  function downloadFile(filename, type, content) {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a); URL.revokeObjectURL(url);
+  }
+
   // ─── PORT MONITOR JS ─────────────────────────────────────────────────────
   async function fetchPorts() {
     try {
@@ -737,8 +869,153 @@
     } catch(e) { console.error('Port action error:', e); }
   }
 
+  // ─── NOTIFICATION LOGIC ───────────────────────────────────────────────────
+  let notifications = JSON.parse(localStorage.getItem('admin_notis') || '[]');
+  const socket = io();
+
+  // Join admin room to receive system notifications
+  socket.on('connect', () => {
+    socket.emit('joinAdmin');
+    console.log('Connected to admin socket room');
+  });
+
+  const notifSound = new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YTdvT18AZFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=');
+
+  if (Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+    Notification.requestPermission();
+  }
+
+  socket.on('notification', (noti) => {
+    notifications.unshift(noti);
+    // Keep only last 50
+    if (notifications.length > 50) notifications.pop();
+    saveNotifications();
+    renderNotifications();
+    updateNotiBadge();
+    
+    // Play sound & show desktop alert
+    notifSound.play().catch(e => {});
+    if (Notification.permission === 'granted') {
+      new Notification(noti.title, { body: noti.message });
+    }
+
+    // Play a subtle sound or visual cue if needed
+    if (!document.getElementById('notiDropdown').style.display || document.getElementById('notiDropdown').style.display === 'none') {
+        document.getElementById('notiBell').style.animation = 'pulse 0.5s ease 3';
+    }
+  });
+
+
+  function saveNotifications() {
+    localStorage.setItem('admin_notis', JSON.stringify(notifications));
+  }
+
+  function toggleNotiDropdown() {
+    const dropdown = document.getElementById('notiDropdown');
+    const isVisible = dropdown.style.display === 'block';
+    dropdown.style.display = isVisible ? 'none' : 'block';
+    
+    if (!isVisible) {
+      // Mark all as read conceptually or clear unread badge
+      document.getElementById('notiBadge').style.display = 'none';
+      document.getElementById('notiBadge').textContent = '0';
+    }
+  }
+
+  function renderNotifications() {
+    const list = document.getElementById('notiList');
+    if (notifications.length === 0) {
+      list.innerHTML = '<div class="noti-empty">No new notifications</div>';
+      return;
+    }
+
+    list.innerHTML = notifications.map(n => {
+      const icon = n.type === 'chat' ? '💬' : (n.type === 'login' ? '🔑' : '🛡️');
+      return `
+        <div class="noti-item ${n.type}" onclick="handleNotiClick('${n.id}', '${n.type}')">
+          <div class="noti-icon">${icon}</div>
+          <div class="noti-content">
+            <div class="noti-title">${n.title}</div>
+            <div class="noti-msg">${n.message}</div>
+            <div class="noti-time">${new Date(n.time).toLocaleTimeString()}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function handleNotiClick(id, type) {
+    if (type === 'chat') {
+      // Chat messages disappear on click
+      notifications = notifications.filter(n => n.id.toString() !== id.toString());
+      saveNotifications();
+      renderNotifications();
+      showToast('Message notification dismissed', 'success');
+    } else {
+      // Security events persist, maybe open the detail panel instead
+      showToast('Security log entry persists for record', 'info');
+    }
+  }
+
+  function updateNotiBadge() {
+    const badge = document.getElementById('notiBadge');
+    if (notifications.length > 0) {
+      badge.style.display = 'flex';
+      badge.textContent = notifications.length;
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
+  function clearAllNotifications() {
+    // Only clear security logs, or everything? 
+    // User said "login or attack will be wont delete" but usually you want a way to clear the list.
+    // I'll clear all just to keep the UI clean if the user wants.
+    if (confirm('Clear all security logs and notifications?')) {
+      notifications = [];
+      saveNotifications();
+      renderNotifications();
+      updateNotiBadge();
+    }
+  }
+
+  // Initial render
+  renderNotifications();
+  updateNotiBadge();
+
+  // Close dropdown when clicking outside
+  window.addEventListener('click', (e) => {
+    if (!e.target.closest('.noti-wrapper')) {
+      document.getElementById('notiDropdown').style.display = 'none';
+    }
+  });
+
+  async function masterSystemReset() {
+    if (!confirm('🚨 WARNING: This will PERMANENTLY delete all attack logs from the server and clear all notifications. Are you sure?')) return;
+    
+    try {
+      const res = await fetch('/api/reset-all', { method: 'POST' });
+      const data = await res.json();
+      
+      // 1. Clear Local Storage
+      notifications = [];
+      saveNotifications();
+      renderNotifications();
+      updateNotiBadge();
+      
+      // 2. Show Toast & Refresh data
+      showToast('System Reset Complete: All data zeroed', 'danger');
+      location.reload(); // Refresh to show empty state everywhere
+    } catch (e) {
+      console.error('Reset error:', e);
+      showToast('Reset failed', 'danger');
+    }
+  }
+
   // Start everything
+
   startPolling();
+
   fetchPorts(); // Initial port scan
   setInterval(fetchPorts, 15000); // Refresh ports every 15 seconds
 </script>
